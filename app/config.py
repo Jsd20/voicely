@@ -55,6 +55,12 @@ class Config:
 def load_config(path: str | Path | None = None) -> Config:
     """Load config.json, falling back to defaults for missing keys."""
     path = Path(path) if path else DEFAULT_CONFIG_PATH
+    if not path.exists() and getattr(sys, "frozen", False):
+        # PyInstaller build: no user config next to the exe yet; use the
+        # bundled template from _internal.
+        bundled = Path(getattr(sys, "_MEIPASS", "")) / "config.json"
+        if bundled.exists():
+            path = bundled
     data = {}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
