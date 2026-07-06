@@ -1,33 +1,33 @@
-"""Global push-to-talk hotkey via the global-hotkeys package (WinAPI-backed)."""
+"""Global hotkeys via the global-hotkeys package (WinAPI-backed)."""
 
 from collections.abc import Callable
 
 
-class PushToTalk:
-    """Registers a system-wide press-and-hold hotkey.
+class HotkeyManager:
+    """Registers system-wide hotkey bindings.
 
-    `on_press` fires when the combo goes down (start recording);
-    `on_release` fires when it comes up (stop recording and process).
+    Each binding has an `on_press` (combo goes down) and optional `on_release`
+    (combo comes up) callback — press-and-hold combos use both, toggle-style
+    combos just `on_press`.
     """
 
-    def __init__(self, hotkey: str, on_press: Callable[[], None], on_release: Callable[[], None]):
-        self.hotkey = hotkey
-        self.on_press = on_press
-        self.on_release = on_release
+    def __init__(self) -> None:
+        self._bindings: list[dict] = []
         self._registered = False
+
+    def add(self, hotkey: str, on_press: Callable[[], None],
+            on_release: Callable[[], None] | None = None) -> None:
+        self._bindings.append({
+            "hotkey": hotkey,
+            "on_press_callback": on_press,
+            "on_release_callback": on_release,
+            "actuate_on_partial_release": True,
+        })
 
     def start(self) -> None:
         import global_hotkeys
 
-        bindings = [
-            {
-                "hotkey": self.hotkey,
-                "on_press_callback": self.on_press,
-                "on_release_callback": self.on_release,
-                "actuate_on_partial_release": True,
-            }
-        ]
-        global_hotkeys.register_hotkeys(bindings)
+        global_hotkeys.register_hotkeys(self._bindings)
         global_hotkeys.start_checking_hotkeys()
         self._registered = True
 
@@ -38,3 +38,13 @@ class PushToTalk:
             global_hotkeys.stop_checking_hotkeys()
             global_hotkeys.clear_hotkeys()
             self._registered = False
+
+
+class PushToTalk(HotkeyManager):
+    """A single press-and-hold binding (kept for the simple dictation case)."""
+
+    def __init__(self, hotkey: str, on_press: Callable[[], None],
+                 on_release: Callable[[], None]):
+        super().__init__()
+        self.hotkey = hotkey
+        self.add(hotkey, on_press, on_release)

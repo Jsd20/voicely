@@ -1,0 +1,76 @@
+"""Pipeline tests: the "meeting done" flow (clean -> save -> tasks -> index).
+
+All Ollama and OS calls are mocked; STT is not invoked (we feed raw text).
+"""
+
+import json
+from unittest import mock
+
+import pytest
+
+from app.config import Config
+from app.pipeline import VoicelyApp
+
+TRANSCRIPT = (
+    "um so quick sync about the launch. Alice will finalize the pricing page "
+    "by Thursday and Bob agreed to send the press kit to the agency next week. "
+    "We also talked about hiring but made no decisions there."
+)
+
+
+@pytest.fixture
+def app(tmp_path):
+    cfg = Config(vault_dir=str(tmp_path / "vault"), encrypt_at_rest=True)
+    application = VoicelyApp(cfg)
+    yield application
+    application.shutdown()
+
+
+def ollama_router(url, json=None, timeout=None):
+    """Fake Ollama: task extraction gets tasks, embeddings/cleanup get errors."""
+    import requests
+
+    if url.endswith("/api/chat") and "format" in json:
+        resp = mock.Mock()
+        resp.raise_for_status.return_value = None
+        resp.json.return_value = {"message": {"content": TASKS_JSON}}
+        return resp
+    raise requests.ConnectionError  # cleanup + embeddings fall back locally
+
+
+TASKS_JSON = json.dumps({
+    "tasks": [
+        {"assignee": "Alice", "task": "Finalize the pricing page", "due_date": "Thursday"},
+        {"assignee": "Bob", "task": "Send the press kit to the agency", "due_date": "next week"},
+    ]
+})
+
+
+def test_finish_meeting_saves_note_with_action_items(app):
+    with mock.patch("app.cleanup.requests.post", side_effect=ollama_router), \
+         mock.patch("app.embeddings.requests.post", side_effect=ollama_router), \
+         mock.patch("app.task_extractor.requests.post", side_effect=ollama_router):
+        note = app.finish_meeting(TRANSCRIPT, title="Launch sync")
+
+    assert note.id.startswith("meeting-")
+    assert note.title == "Launch sync"
+    assert "**Transcript:**" in note.body
+    assert "um" not in note.body.lower().split()  # cleaned (local fallback)
+    assert "- [ ] **Alice:** Finalize the pricing page by Thursday" in note.body
+    assert app.store.get_action_items(note.id) == json.loads(TASKS_JSON)["tasks"]
+
+    # The saved meeting must be retrievable via similarity search.
+    results = app.indexer.search_notes("press kit agency launch")
+    assert results and results[0].note_id == note.id
+
+
+def test_finish_meeting_without_tasks_keeps_note(app):
+    import requests
+
+    with mock.patch("app.cleanup.requests.post", side_effect=requests.ConnectionError), \
+         mock.patch("app.embeddings.requests.post", side_effect=requests.ConnectionError), \
+         mock.patch("app.task_extractor.requests.post", side_effect=requests.ConnectionError):
+        note = app.finish_meeting("short chat with no outcomes at all today")
+
+    assert "**Action Items:**" not in note.body
+    assert app.store.get_note(note.id) is not None

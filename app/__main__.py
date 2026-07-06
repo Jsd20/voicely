@@ -1,13 +1,12 @@
 """Voicely entrypoint: python -m app
 
-Push-to-talk loop: hold the hotkey to record, release to transcribe locally
-(faster-whisper), clean up (local Ollama, skipped for short utterances), and
-inject the text at the cursor of the focused app.
+Push-to-talk dictation (hold the hotkey, speak, release to type at the
+cursor), voice notes and meeting capture into an encrypted local vault,
+and an optional localhost RAG API. Everything runs locally.
 """
 
 import argparse
 import sys
-import threading
 import time
 
 from .config import load_config
@@ -16,11 +15,13 @@ from .config import load_config
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app",
-        description="Voicely: fully local push-to-talk dictation for Windows "
-        "(faster-whisper + Ollama + global hotkey).",
+        description="Voicely: fully local push-to-talk dictation and second "
+        "brain for Windows (faster-whisper + Ollama + encrypted vault).",
     )
     parser.add_argument("--config", default=None, help="Path to config.json (default: bundled config.json)")
     parser.add_argument("--check", action="store_true", help="Load config and models, print status, and exit")
+    parser.add_argument("--serve", action="store_true", help="Also start the localhost RAG API (/search, /ask)")
+    parser.add_argument("--tray", action="store_true", help="Run with the system tray UI (needs PySide6)")
     return parser
 
 
@@ -39,70 +40,44 @@ def main(argv: list[str] | None = None) -> int:
         print("OK: config loaded, whisper model loaded.")
         return 0
 
-    from .audio import Recorder
-    from .cleanup import clean_transcript
-    from .crypto import VaultCrypto
-    from .hotkey import PushToTalk
-    from .injection import inject_text
-    from .note_store import Note, NoteStore, make_note_id
-    from .rag_indexer import RagIndexer
-    from .stt import Transcriber
+    if args.tray:
+        from .ui_tray import run_tray
 
-    recorder = Recorder(cfg.sample_rate)
-    transcriber = Transcriber(cfg)
-    vault = cfg.vault_path()
-    store = NoteStore(vault, VaultCrypto(vault / "vault.key", cfg.encrypt_at_rest))
-    indexer = RagIndexer(store, cfg)
-    busy = threading.Lock()
+        return run_tray(cfg, serve_api=args.serve)
 
-    def save_dictation(cleaned: str) -> None:
-        from datetime import datetime
+    from .pipeline import VoicelyApp
 
-        note = Note(
-            id=make_note_id("dictation"),
-            title=cleaned[:60].rstrip(".") or "Dictation",
-            date=datetime.now().isoformat(timespec="seconds"),
-            tags=["dictation"],
-            body=cleaned,
-        )
-        store.save_note(note)
-        indexer.index_note(note)
+    def on_status(state: str, detail: str) -> None:
+        icons = {"idle": "→", "recording": "●", "transcribing": "■", "error": "✗"}
+        print(f"{icons.get(state, '·')} [{state}] {detail}", flush=True)
 
-    def on_press():
-        if busy.locked():
-            return
-        recorder.start()
-        print("● recording...", flush=True)
-
-    def on_release():
-        with busy:
-            audio = recorder.stop()
-            seconds = audio.size / cfg.sample_rate
-            print(f"■ {seconds:.1f}s captured, transcribing...", flush=True)
-            raw = transcriber.transcribe(audio)
-            if not raw:
-                print("(no speech detected)", flush=True)
-                return
-            cleaned, path = clean_transcript(raw, cfg)
-            method = inject_text(cleaned, cfg.delivery_method)
-            if cfg.save_dictations:
-                save_dictation(cleaned)
-            print(f"→ [{path}/{method}] {cleaned}", flush=True)
-
+    app = VoicelyApp(cfg, on_status)
     print("Loading whisper model...", flush=True)
-    transcriber._ensure_model()
-    synced = store.sync_from_vault()
-    reindexed = indexer.index_all()
+    synced, reindexed = app.startup()
     if synced or reindexed:
         print(f"Vault: {synced} note(s) synced, {reindexed} reindexed.", flush=True)
-    ptt = PushToTalk(cfg.hotkey, on_press, on_release)
-    ptt.start()
-    print(f"Ready. Hold '{cfg.hotkey}' to dictate; Ctrl+C to quit.", flush=True)
+
+    server = None
+    if args.serve:
+        from .query_api import serve_in_thread
+
+        server = serve_in_thread(app.store, app.indexer, cfg)
+        print(f"API on http://{cfg.api_host}:{cfg.api_port} "
+              f"(token: {server.token_path})", flush=True)
+
+    hotkeys = app.build_hotkeys()
+    hotkeys.start()
+    print(f"Ready. Hold '{cfg.hotkey}' to dictate, '{cfg.note_hotkey}' for a "
+          f"voice note, '{cfg.meeting_hotkey}' toggles meeting capture; "
+          "Ctrl+C to quit.", flush=True)
     try:
         while True:
             time.sleep(0.5)
     except KeyboardInterrupt:
-        ptt.stop()
+        hotkeys.stop()
+        if server is not None:
+            server.stop()
+        app.shutdown()
         print("Bye.")
     return 0
 
