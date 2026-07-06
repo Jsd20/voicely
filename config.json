@@ -11,5 +11,13 @@
   "min_words_for_llm": 10,
   "sample_rate": 16000,
   "cloud_formatter_enabled": false,
-  "cloud_formatter_url": ""
+  "cloud_formatter_url": "",
+  "vault_dir": "vault",
+  "encrypt_at_rest": true,
+  "save_dictations": true,
+  "embed_model": "nomic-embed-text",
+  "note_hotkey": "control + shift + n",
+  "meeting_hotkey": "control + shift + m",
+  "api_host": "127.0.0.1",
+  "api_port": 8756
 }

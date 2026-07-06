@@ -41,13 +41,32 @@ def main(argv: list[str] | None = None) -> int:
 
     from .audio import Recorder
     from .cleanup import clean_transcript
+    from .crypto import VaultCrypto
     from .hotkey import PushToTalk
     from .injection import inject_text
+    from .note_store import Note, NoteStore, make_note_id
+    from .rag_indexer import RagIndexer
     from .stt import Transcriber
 
     recorder = Recorder(cfg.sample_rate)
     transcriber = Transcriber(cfg)
+    vault = cfg.vault_path()
+    store = NoteStore(vault, VaultCrypto(vault / "vault.key", cfg.encrypt_at_rest))
+    indexer = RagIndexer(store, cfg)
     busy = threading.Lock()
+
+    def save_dictation(cleaned: str) -> None:
+        from datetime import datetime
+
+        note = Note(
+            id=make_note_id("dictation"),
+            title=cleaned[:60].rstrip(".") or "Dictation",
+            date=datetime.now().isoformat(timespec="seconds"),
+            tags=["dictation"],
+            body=cleaned,
+        )
+        store.save_note(note)
+        indexer.index_note(note)
 
     def on_press():
         if busy.locked():
@@ -66,10 +85,16 @@ def main(argv: list[str] | None = None) -> int:
                 return
             cleaned, path = clean_transcript(raw, cfg)
             method = inject_text(cleaned, cfg.delivery_method)
+            if cfg.save_dictations:
+                save_dictation(cleaned)
             print(f"→ [{path}/{method}] {cleaned}", flush=True)
 
     print("Loading whisper model...", flush=True)
     transcriber._ensure_model()
+    synced = store.sync_from_vault()
+    reindexed = indexer.index_all()
+    if synced or reindexed:
+        print(f"Vault: {synced} note(s) synced, {reindexed} reindexed.", flush=True)
     ptt = PushToTalk(cfg.hotkey, on_press, on_release)
     ptt.start()
     print(f"Ready. Hold '{cfg.hotkey}' to dictate; Ctrl+C to quit.", flush=True)

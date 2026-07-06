@@ -22,6 +22,22 @@ class Config:
     sample_rate: int = 16000
     cloud_formatter_enabled: bool = False  # off by default; core path is fully local
     cloud_formatter_url: str = ""
+    # --- second brain (Phase 2+) ---
+    vault_dir: str = "vault"
+    encrypt_at_rest: bool = True
+    save_dictations: bool = True  # store every dictation as a vault note
+    embed_model: str = "nomic-embed-text"
+    note_hotkey: str = "control + shift + n"      # push-to-talk that saves a note
+    meeting_hotkey: str = "control + shift + m"   # toggle meeting recording
+    # --- local API (Phase 4) ---
+    api_host: str = "127.0.0.1"  # localhost only; never expose externally
+    api_port: int = 8756
+
+    def vault_path(self) -> Path:
+        path = Path(self.vault_dir)
+        if not path.is_absolute():
+            path = DEFAULT_CONFIG_PATH.parent / path
+        return path
 
 
 def load_config(path: str | Path | None = None) -> Config:
