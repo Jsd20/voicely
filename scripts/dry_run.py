@@ -12,9 +12,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.cleanup import clean_transcript
-from app.config import load_config
-from app.stt import Transcriber
+from app.cleanup import clean_transcript  # noqa: E402
+from app.config import load_config  # noqa: E402
+from app.stt import Transcriber  # noqa: E402
 
 
 def load_wav(path: Path, target_rate: int) -> np.ndarray:

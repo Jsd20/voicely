@@ -1,10 +1,22 @@
 """Configuration loading for Voicely."""
 
 import json
+import sys
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.json"
+
+def app_dir() -> Path:
+    """Directory holding config.json and the default vault.
+
+    Source checkout: the repo root. PyInstaller build: the folder with the exe.
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+DEFAULT_CONFIG_PATH = app_dir() / "config.json"
 
 
 @dataclass

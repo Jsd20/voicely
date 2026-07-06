@@ -43,6 +43,13 @@ TASKS_SCHEMA = {
 }
 
 
+def _opt_str(value: object) -> str | None:
+    """Return a stripped non-empty string, else None."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
 def _validate(items: object) -> list[dict]:
     """Keep only well-formed items; normalize field types."""
     if not isinstance(items, list):
@@ -54,12 +61,10 @@ def _validate(items: object) -> list[dict]:
         task = item.get("task")
         if not isinstance(task, str) or not task.strip():
             continue
-        assignee = item.get("assignee")
-        due = item.get("due_date")
         valid.append({
-            "assignee": assignee.strip() if isinstance(assignee, str) and assignee.strip() else None,
+            "assignee": _opt_str(item.get("assignee")),
             "task": task.strip(),
-            "due_date": due.strip() if isinstance(due, str) and due.strip() else None,
+            "due_date": _opt_str(item.get("due_date")),
         })
     return valid
 
@@ -74,7 +79,7 @@ def extract_tasks(transcript: str, cfg: Config) -> list[dict]:
     transcript = transcript.strip()
     if not transcript:
         return []
-    payload = {
+    payload: dict = {
         "model": cfg.ollama_model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},

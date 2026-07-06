@@ -1,6 +1,7 @@
 """Microphone capture: record while the push-to-talk key is held."""
 
 import threading
+from typing import Any
 
 import numpy as np
 
@@ -15,7 +16,7 @@ class Recorder:
     def __init__(self, sample_rate: int = 16000):
         self.sample_rate = sample_rate
         self._frames: list[np.ndarray] = []
-        self._stream = None
+        self._stream: Any = None
         self._lock = threading.Lock()
 
     def _callback(self, indata, frames, time_info, status):

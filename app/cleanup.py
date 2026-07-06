@@ -43,7 +43,7 @@ def local_tidy(text: str) -> str:
 
 def ollama_clean(text: str, cfg: Config) -> str:
     """Ask the local Ollama server to clean the transcript."""
-    payload = {
+    payload: dict = {
         "model": cfg.ollama_model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},

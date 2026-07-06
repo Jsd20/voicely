@@ -18,10 +18,14 @@ def build_parser() -> argparse.ArgumentParser:
         description="Voicely: fully local push-to-talk dictation and second "
         "brain for Windows (faster-whisper + Ollama + encrypted vault).",
     )
-    parser.add_argument("--config", default=None, help="Path to config.json (default: bundled config.json)")
-    parser.add_argument("--check", action="store_true", help="Load config and models, print status, and exit")
-    parser.add_argument("--serve", action="store_true", help="Also start the localhost RAG API (/search, /ask)")
-    parser.add_argument("--tray", action="store_true", help="Run with the system tray UI (needs PySide6)")
+    parser.add_argument("--config", default=None,
+                        help="Path to config.json (default: bundled config.json)")
+    parser.add_argument("--check", action="store_true",
+                        help="Load config and models, print status, and exit")
+    parser.add_argument("--serve", action="store_true",
+                        help="Also start the localhost RAG API (/search, /ask)")
+    parser.add_argument("--tray", action="store_true",
+                        help="Run with the system tray UI (needs PySide6)")
     return parser
 
 

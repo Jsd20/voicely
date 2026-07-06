@@ -8,6 +8,7 @@ note ids, durations) — never transcript content.
 import subprocess
 import sys
 import threading
+from typing import Any
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap
@@ -132,8 +133,8 @@ class TrayController(QObject):
         self.cfg = cfg
         self.serve_api = serve_api
         self.app_core = VoicelyApp(cfg, self._on_status_threadsafe)
-        self.hotkeys = None
-        self.api_server = None
+        self.hotkeys: Any = None
+        self.api_server: Any = None
 
         self.tray = QSystemTrayIcon(make_icon(STATE_COLORS["loading"]))
         self.tray.setToolTip("Voicely — loading model...")
