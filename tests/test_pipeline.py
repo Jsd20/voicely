@@ -26,6 +26,16 @@ def app(tmp_path):
     application.shutdown()
 
 
+@pytest.fixture(autouse=True)
+def no_stray_network():
+    """Any requests.post not explicitly mocked in a test must fail loudly."""
+    import requests as requests_lib
+
+    with mock.patch.object(requests_lib, "post",
+                           side_effect=AssertionError("unmocked network call")):
+        yield
+
+
 def ollama_router(url, json=None, timeout=None):
     """Fake Ollama: task extraction gets tasks, embeddings/cleanup get errors."""
     import requests
@@ -51,6 +61,8 @@ def test_finish_meeting_saves_note_with_action_items(app):
          mock.patch("app.embeddings.requests.post", side_effect=ollama_router), \
          mock.patch("app.task_extractor.requests.post", side_effect=ollama_router):
         note = app.finish_meeting(TRANSCRIPT, title="Launch sync")
+        # The saved meeting must be retrievable via similarity search.
+        results = app.indexer.search_notes("press kit agency launch")
 
     assert note.id.startswith("meeting-")
     assert note.title == "Launch sync"
@@ -58,9 +70,6 @@ def test_finish_meeting_saves_note_with_action_items(app):
     assert "um" not in note.body.lower().split()  # cleaned (local fallback)
     assert "- [ ] **Alice:** Finalize the pricing page by Thursday" in note.body
     assert app.store.get_action_items(note.id) == json.loads(TASKS_JSON)["tasks"]
-
-    # The saved meeting must be retrievable via similarity search.
-    results = app.indexer.search_notes("press kit agency launch")
     assert results and results[0].note_id == note.id
 
 

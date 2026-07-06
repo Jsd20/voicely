@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .config import Config
-from .embeddings import embed_texts
+from .embeddings import HASH_MODEL, embed_texts, hash_embed
 from .note_store import Note, NoteStore, content_hash
 
 MAX_CHUNK_CHARS = 1200
@@ -81,18 +81,21 @@ class RagIndexer:
         """
         conn = self.store.conn
         indexed = {
-            row[0]: row[1]
+            row[0]: (row[1], row[2])
             for row in conn.execute(
-                "SELECT source_id, content_hash FROM embeddings "
+                "SELECT source_id, content_hash, model FROM embeddings "
                 "WHERE source_type='note' AND chunk_index=0"
             )
         }
+        # Probe which embedding model is available right now, so notes indexed
+        # with the offline hash fallback get upgraded once Ollama is back.
+        _, current_model = embed_texts(["voicely model probe"], self.cfg)
         count = 0
         for note_id in self.store.list_note_ids():
             note = self.store.get_note(note_id)
             if note is None:
                 continue
-            if indexed.get(note_id) != content_hash(note.body):
+            if indexed.get(note_id) != (content_hash(note.body), current_model):
                 self.index_note(note)
                 count += 1
         return count
@@ -104,6 +107,13 @@ class RagIndexer:
             "SELECT source_id, chunk_text, vector FROM embeddings "
             "WHERE source_type='note' AND model=?", (model,),
         ).fetchall()
+        if not rows and model != HASH_MODEL:
+            # Index was built with the offline hash fallback; match it.
+            query_vec, model = hash_embed([query]), HASH_MODEL
+            rows = self.store.conn.execute(
+                "SELECT source_id, chunk_text, vector FROM embeddings "
+                "WHERE source_type='note' AND model=?", (model,),
+            ).fetchall()
         if not rows:
             return []
         matrix = np.frombuffer(b"".join(r[2] for r in rows), dtype=np.float32)

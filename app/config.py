@@ -1,7 +1,7 @@
 """Configuration loading for Voicely."""
 
 import json
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.json"
@@ -48,3 +48,10 @@ def load_config(path: str | Path | None = None) -> Config:
         data = json.loads(path.read_text(encoding="utf-8"))
     known = {f.name for f in fields(Config)}
     return Config(**{k: v for k, v in data.items() if k in known})
+
+
+def save_config(cfg: Config, path: str | Path | None = None) -> Path:
+    """Write the config back to config.json (pretty-printed, stable order)."""
+    path = Path(path) if path else DEFAULT_CONFIG_PATH
+    path.write_text(json.dumps(asdict(cfg), indent=2) + "\n", encoding="utf-8")
+    return path

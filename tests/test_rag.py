@@ -110,3 +110,17 @@ def test_chunk_text_encrypted_in_db(indexer, store):
 
 def test_search_empty_index(indexer):
     assert indexer.search_notes("anything") == []
+
+
+def test_search_falls_back_to_hash_rows_on_model_mismatch(indexer, store, cfg):
+    """Notes indexed offline (hash) must stay findable once Ollama is back."""
+    for n in NOTES:
+        store.save_note(n)
+        indexer.index_note(n)  # hash model (network blocked by fixture)
+
+    fake = mock.Mock()
+    fake.raise_for_status.return_value = None
+    fake.json.return_value = {"embeddings": [[0.1] * 768]}
+    with mock.patch("app.embeddings.requests.post", return_value=fake):
+        results = indexer.search_notes("kubernetes cluster rollout")
+    assert results and results[0].note_id == "note-1"
