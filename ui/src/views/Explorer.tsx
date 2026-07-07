@@ -60,7 +60,7 @@ export default function Explorer() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Knowledge Base</h1>
+        <h1 className="font-display text-[22px] font-semibold tracking-tight">Knowledge Base</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Hybrid search over everything you've captured, or ask the local model a question.
         </p>
@@ -117,7 +117,7 @@ export default function Explorer() {
           <div className="mb-2 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold">{detail.title}</h2>
-              <time className="text-[11px] text-ink-muted">
+              <time className="font-mono text-[11px] text-ink-muted">
                 {detail.date.replace("T", " ").slice(0, 16)}
               </time>
             </div>

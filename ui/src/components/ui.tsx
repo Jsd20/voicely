@@ -146,7 +146,7 @@ export function EmptyState({
 export function SectionTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={clsx("mb-3 text-base font-semibold tracking-tight", className)}
+      className={clsx("mb-3 font-display text-base font-semibold tracking-tight", className)}
       {...props}
     />
   );

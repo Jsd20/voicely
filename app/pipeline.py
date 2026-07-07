@@ -20,7 +20,7 @@ import threading
 from collections.abc import Callable
 from datetime import datetime
 
-from .audio import Recorder
+from .audio import LevelCallback, Recorder
 from .cleanup import clean_transcript
 from .config import Config
 from .hotkey import HotkeyManager
@@ -34,10 +34,11 @@ StatusCallback = Callable[[str, str], None]
 
 
 class VoicelyApp:
-    def __init__(self, cfg: Config, on_status: StatusCallback | None = None):
+    def __init__(self, cfg: Config, on_status: StatusCallback | None = None,
+                 on_level: LevelCallback | None = None):
         self.cfg = cfg
         self.on_status = on_status or (lambda state, detail: None)
-        self.recorder = Recorder(cfg.sample_rate)
+        self.recorder = Recorder(cfg.sample_rate, on_level=on_level)
         self.transcriber = Transcriber(cfg)
         self.store = NoteStore(cfg.db_file())
         self.indexer = RagIndexer(self.store, cfg)

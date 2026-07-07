@@ -89,3 +89,12 @@ export function onStatus(handler: (status: Status) => void): Promise<UnlistenFn>
     },
   );
 }
+
+/** Subscribe to live mic RMS levels (~31/sec while recording). */
+export function onLevel(handler: (rms: number) => void): Promise<UnlistenFn> {
+  return listen<{ event: string; rms?: number }>("sidecar-event", ({ payload }) => {
+    if (payload.event === "level" && typeof payload.rms === "number") {
+      handler(payload.rms);
+    }
+  });
+}

@@ -17,6 +17,24 @@
         "height": 720,
         "minWidth": 820,
         "minHeight": 560
+      },
+      {
+        "label": "hud",
+        "title": "Voicely HUD",
+        "url": "hud.html",
+        "width": 320,
+        "height": 88,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "focus": false,
+        "visible": false,
+        "closable": false,
+        "maximizable": false,
+        "minimizable": false
       }
     ],
     "security": {

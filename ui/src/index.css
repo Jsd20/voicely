@@ -1,43 +1,34 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
-/* Semantic tokens — light by default, dark via prefers-color-scheme. */
+/* Instrument-panel palette: graphite, brass, sage, parchment. One theme —
+   the app reads like a calm hardware panel, not a website. */
 :root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --primary: #0d9488;
-  --primary-strong: #0f766e;
-  --on-primary: #ffffff;
-  --accent: #ea580c;
-  --danger: #dc2626;
-  --ok: #16a34a;
-  --rec: #ef4444;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1120;
-    --surface: #101828;
-    --surface-2: #1a2438;
-    --border: #253046;
-    --text: #e6ebf2;
-    --text-muted: #8b98ad;
-    --primary: #14b8a6;
-    --primary-strong: #2dd4bf;
-    --on-primary: #042f2e;
-    --accent: #fb923c;
-    --danger: #f87171;
-    --ok: #4ade80;
-    --rec: #f87171;
-  }
+  color-scheme: dark;
+  --bg: #21201d;
+  --surface: #2b2924;
+  --surface-2: #34312a;
+  --border: #403c33;
+  --text: #ede6d8;
+  --text-muted: #a89c86;
+  --primary: #c68a3d;
+  --primary-strong: #d9a45e;
+  --on-primary: #21201d;
+  --accent: #c68a3d;
+  --danger: #cf6b5d;
+  --ok: #8fa876;
+  --rec: #c68a3d;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -64,6 +55,13 @@ body {
   overscroll-behavior: none;
 }
 
+/* The HUD overlay window renders on a fully transparent surface. */
+body.hud,
+body.hud #root {
+  background: transparent;
+  overflow: hidden;
+}
+
 *:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -78,8 +76,20 @@ body {
   animation: pulse-rec 1.2s ease-in-out infinite;
 }
 
+/* Processing: a quarter arc sweeping around the ring. */
+@keyframes ring-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-ring-sweep {
+  animation: ring-sweep 1.1s linear infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-rec {
+  .animate-rec,
+  .animate-ring-sweep {
     animation: none;
   }
   * {

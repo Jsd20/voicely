@@ -9,6 +9,8 @@ Protocol (one JSON object per line, UTF-8):
   response: {"id": <int>, "ok": true, "result": ...}
             {"id": <int>, "ok": false, "error": "<message>"}
   event:    {"event": "status", "state": "...", "detail": "..."}   (unsolicited)
+            {"event": "level", "rms": 0.0812}   (~31/sec while recording; feeds
+            the HUD's ring/bars — amplitude scalar only, never raw audio)
 
 Status details never contain transcript text (metadata only), matching the
 logging policy of the rest of the app.
@@ -42,7 +44,8 @@ class Sidecar:
         self.cfg = cfg
         self.out = out or sys.stdout
         self._out_lock = threading.Lock()
-        self.app = VoicelyApp(cfg, on_status=self._emit_status)
+        self.app = VoicelyApp(cfg, on_status=self._emit_status,
+                              on_level=self._emit_level)
         self._started = False
 
     # --- output --------------------------------------------------------------
@@ -54,6 +57,9 @@ class Sidecar:
 
     def _emit_status(self, state: str, detail: str) -> None:
         self._write({"event": "status", "state": state, "detail": detail})
+
+    def _emit_level(self, rms: float) -> None:
+        self._write({"event": "level", "rms": round(rms, 4)})
 
     # --- commands --------------------------------------------------------------
 

@@ -84,6 +84,55 @@ impl Sidecar {
 /// Newtype so both Tauri state and threads can share one Sidecar.
 struct SidecarHandle(Arc<Sidecar>);
 
+/// Park the HUD bottom-center of its monitor, just above the taskbar.
+fn position_hud(hud: &tauri::WebviewWindow) {
+    let monitor = match hud.current_monitor() {
+        Ok(Some(m)) => m,
+        _ => match hud.primary_monitor() {
+            Ok(Some(m)) => m,
+            _ => return,
+        },
+    };
+    let msize = monitor.size();
+    let mpos = monitor.position();
+    let wsize = hud
+        .outer_size()
+        .unwrap_or(tauri::PhysicalSize::new(320, 88));
+    let margin = (96.0 * monitor.scale_factor()) as i32;
+    let x = mpos.x + (msize.width as i32 - wsize.width as i32) / 2;
+    let y = mpos.y + msize.height as i32 - wsize.height as i32 - margin;
+    let _ = hud.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// Show the HUD while recording/transcribing; on any terminal state give the
+/// webview ~1.1s to play its "done" flash before hiding. The generation
+/// counter cancels a pending hide when a new capture starts inside that
+/// window.
+fn update_hud(app: &AppHandle, state: &str, hud_gen: &Arc<AtomicU64>) {
+    let Some(hud) = app.get_webview_window("hud") else {
+        return;
+    };
+    match state {
+        "recording" | "transcribing" => {
+            hud_gen.fetch_add(1, Ordering::SeqCst);
+            if !hud.is_visible().unwrap_or(false) {
+                position_hud(&hud);
+                let _ = hud.show();
+            }
+        }
+        _ => {
+            let my_gen = hud_gen.fetch_add(1, Ordering::SeqCst) + 1;
+            let hud_gen = hud_gen.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(1100));
+                if hud_gen.load(Ordering::SeqCst) == my_gen {
+                    let _ = hud.hide();
+                }
+            });
+        }
+    }
+}
+
 /// Locate the repo/app root: VOICELY_ROOT, else the first ancestor of the
 /// executable or CWD that contains config.json.
 fn find_root() -> Option<PathBuf> {
@@ -154,6 +203,7 @@ fn spawn_sidecar(app: &AppHandle, sidecar: Arc<Sidecar>) -> Result<(), String> {
 
     let pending = sidecar.pending.clone();
     let app = app.clone();
+    let hud_gen = Arc::new(AtomicU64::new(0));
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines() {
             let Ok(line) = line else { break };
@@ -163,6 +213,11 @@ fn spawn_sidecar(app: &AppHandle, sidecar: Arc<Sidecar>) -> Result<(), String> {
                     let _ = tx.send(value);
                 }
             } else {
+                if value["event"] == "status" {
+                    if let Some(state) = value["state"].as_str() {
+                        update_hud(&app, state, &hud_gen);
+                    }
+                }
                 let _ = app.emit("sidecar-event", value);
             }
         }
@@ -272,6 +327,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![sidecar_request, reload_hotkeys])
         .setup(move |app| {
             let handle = app.handle().clone();
+            // The HUD is display-only: clicks must fall through to the app
+            // underneath.
+            if let Some(hud) = app.get_webview_window("hud") {
+                let _ = hud.set_ignore_cursor_events(true);
+            }
             spawn_sidecar(&handle, sidecar.clone())?;
             // Register hotkeys once the backend reports its config.
             let sidecar = sidecar.clone();
@@ -288,6 +348,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // The hidden HUD window would keep the app alive after the main
+            // window closes; tear everything down when "main" goes away.
+            if window.label() != "main" {
+                return;
+            }
             if let tauri::WindowEvent::Destroyed = event {
                 let sidecar: State<SidecarHandle> = window.app_handle().state();
                 let sidecar = sidecar.0.clone();
@@ -298,6 +363,7 @@ pub fn run() {
                     std::thread::sleep(Duration::from_millis(300));
                     let _ = child.kill();
                 }
+                window.app_handle().exit(0);
             }
         })
         .run(tauri::generate_context!())

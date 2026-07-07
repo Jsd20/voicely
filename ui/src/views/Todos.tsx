@@ -33,7 +33,7 @@ export default function Todos() {
     <div className="flex flex-col gap-6">
       <header className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">To-dos</h1>
+          <h1 className="font-display text-[22px] font-semibold tracking-tight">To-dos</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Action items extracted from your meetings.
           </p>

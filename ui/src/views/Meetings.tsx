@@ -66,7 +66,7 @@ export default function Meetings() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Meetings</h1>
+        <h1 className="font-display text-[22px] font-semibold tracking-tight">Meetings</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Upload a transcript — Voicely cleans it, extracts action items, and indexes it.
         </p>
@@ -145,7 +145,7 @@ export default function Meetings() {
                   <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{m.title}</p>
-                    <time className="text-[11px] text-ink-muted">
+                    <time className="font-mono text-[11px] text-ink-muted">
                       {m.date.replace("T", " ").slice(0, 16)}
                     </time>
                   </div>

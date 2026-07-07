@@ -1,5 +1,6 @@
 import { Mic, NotebookPen, Radio, Square } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Ring } from "../components/Ring";
 import { Badge, Button, Card, EmptyState, SectionTitle } from "../components/ui";
 import {
   call,
@@ -10,7 +11,7 @@ import {
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-sans text-[11px] text-ink-muted">
+    <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
       {children}
     </kbd>
   );
@@ -24,7 +25,15 @@ function prettyHotkey(hotkey: string | undefined): string {
     .join(" + ");
 }
 
-export default function Dictation({ status, ready }: { status: Status; ready: boolean }) {
+export default function Dictation({
+  status,
+  ready,
+  level = 0,
+}: {
+  status: Status;
+  ready: boolean;
+  level?: number;
+}) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [meetingOn, setMeetingOn] = useState(false);
@@ -62,23 +71,29 @@ export default function Dictation({ status, ready }: { status: Status; ready: bo
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Dictation</h1>
+        <h1 className="font-display text-[22px] font-semibold tracking-tight">Dictation</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Hold the hotkey anywhere, speak, release — cleaned text is typed at your cursor.
         </p>
       </header>
 
       <Card className="flex flex-col items-center gap-4 py-8">
-        <div
-          className={
-            "flex size-16 items-center justify-center rounded-full border transition-colors duration-300 " +
-            (recording
-              ? "border-rec/40 bg-rec/15 text-rec animate-rec"
-              : "border-line bg-surface-2 text-ink-muted")
-          }
-          aria-hidden
-        >
-          <Mic className="size-7" />
+        <div className="relative flex size-20 items-center justify-center" aria-hidden>
+          <div className="absolute inset-0">
+            <Ring
+              phase={
+                recording
+                  ? "listening"
+                  : status.state === "transcribing"
+                    ? "processing"
+                    : "idle"
+              }
+              level={level}
+              size={80}
+              strokeWidth={3}
+            />
+          </div>
+          <Mic className={recording ? "size-7 text-rec" : "size-7 text-ink-muted"} />
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-muted">
           <span>
@@ -130,7 +145,7 @@ export default function Dictation({ status, ready }: { status: Status; ready: bo
                 <Card className="p-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="truncate text-sm font-medium">{n.title}</p>
-                    <time className="shrink-0 text-[11px] text-ink-muted">
+                    <time className="shrink-0 font-mono text-[11px] text-ink-muted">
                       {n.date.replace("T", " ").slice(0, 16)}
                     </time>
                   </div>

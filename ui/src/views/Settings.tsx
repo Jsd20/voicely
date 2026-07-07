@@ -55,7 +55,7 @@ export default function Settings() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="font-display text-[22px] font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-ink-muted">
           Everything runs locally — these settings only change what runs on this machine.
         </p>

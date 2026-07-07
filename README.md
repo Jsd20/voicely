@@ -4,7 +4,11 @@ Hold a global hotkey to dictate anywhere: speech is transcribed **locally** with
 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2, Silero
 VAD gating), cleaned up by a **local** LLM served by [Ollama](https://ollama.com)
 (fillers stripped, casing/punctuation fixed), and typed at the cursor of the
-focused app.
+focused app. While you speak, a small transparent **HUD overlay** (always on
+top, click-through) shows the signature instrument ring: it glows brass with
+your live mic level while listening, sweeps while transcribing, and flashes
+sage when done. The animation is driven by RMS amplitude events (~31/sec) —
+raw audio never leaves the backend.
 
 Beyond dictation, Voicely is a private second brain:
 

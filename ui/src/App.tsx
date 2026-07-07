@@ -2,16 +2,14 @@ import { clsx } from "clsx";
 import {
   AudioLines,
   BookOpenText,
-  CircleCheck,
   ListChecks,
-  Loader2,
   Mic,
   Settings as SettingsIcon,
-  TriangleAlert,
   Upload,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { call, onStatus, type Status } from "./lib/backend";
+import { useEffect, useRef, useState } from "react";
+import { Ring, type RingPhase } from "./components/Ring";
+import { call, onLevel, onStatus, type Status } from "./lib/backend";
 import Dictation from "./views/Dictation";
 import Explorer from "./views/Explorer";
 import Meetings from "./views/Meetings";
@@ -28,28 +26,27 @@ const NAV: { id: ViewId; label: string; icon: typeof Mic }[] = [
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
-function StatusPill({ status }: { status: Status }) {
-  const styles: Record<Status["state"], { icon: typeof Mic; cls: string; label: string }> = {
-    starting: { icon: Loader2, cls: "text-ink-muted", label: "Loading model…" },
-    idle: { icon: CircleCheck, cls: "text-ok", label: "Ready" },
-    recording: { icon: Mic, cls: "text-rec animate-rec", label: "Recording" },
-    transcribing: { icon: AudioLines, cls: "text-primary", label: "Transcribing" },
-    error: { icon: TriangleAlert, cls: "text-danger", label: "Error" },
+/** Mini version of the HUD's signature ring, living in the status bar. */
+function StatusPill({ status, level }: { status: Status; level: number }) {
+  const styles: Record<Status["state"], { phase: RingPhase; cls: string; label: string }> = {
+    starting: { phase: "processing", cls: "text-ink-muted", label: "LOADING" },
+    idle: { phase: "idle", cls: "text-ok", label: "READY" },
+    recording: { phase: "listening", cls: "text-primary-strong", label: "LISTENING" },
+    transcribing: { phase: "processing", cls: "text-primary-strong", label: "PROCESSING" },
+    error: { phase: "error", cls: "text-danger", label: "ERROR" },
   };
   const s = styles[status.state];
-  const Icon = s.icon;
   return (
     <div
-      className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2"
+      className="flex items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-3 py-2"
       role="status"
       aria-live="polite"
     >
-      <Icon
-        className={clsx("size-4 shrink-0", s.cls, status.state === "starting" && "animate-spin")}
-        aria-hidden
-      />
+      <Ring phase={s.phase} level={level} size={18} strokeWidth={2} />
       <div className="min-w-0">
-        <p className="text-xs font-medium leading-tight">{s.label}</p>
+        <p className={clsx("font-mono text-[10px] font-medium leading-tight tracking-[0.12em]", s.cls)}>
+          {s.label}
+        </p>
         {status.detail && (
           <p className="truncate text-[11px] leading-tight text-ink-muted" title={status.detail}>
             {status.detail}
@@ -64,13 +61,22 @@ export default function App() {
   const [view, setView] = useState<ViewId>("dictation");
   const [status, setStatus] = useState<Status>({ state: "starting", detail: "" });
   const [ready, setReady] = useState(false);
+  const [level, setLevel] = useState(0);
+  const smoothed = useRef(0);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    const unlisteners: (() => void)[] = [];
     let cancelled = false;
     onStatus(setStatus).then((fn) => {
       if (cancelled) fn();
-      else unlisten = fn;
+      else unlisteners.push(fn);
+    });
+    onLevel((rms) => {
+      smoothed.current = Math.max(Math.min(1, rms * 9), smoothed.current * 0.82);
+      setLevel(smoothed.current);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisteners.push(fn);
     });
     // Load the STT model + refresh the index once at startup.
     call<{ reindexed: number }>("startup")
@@ -81,12 +87,12 @@ export default function App() {
       .catch((err) => setStatus({ state: "error", detail: String(err) }));
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlisteners.forEach((fn) => fn());
     };
   }, []);
 
   const View = {
-    dictation: <Dictation status={status} ready={ready} />,
+    dictation: <Dictation status={status} ready={ready} level={level} />,
     meetings: <Meetings />,
     todos: <Todos />,
     explorer: <Explorer />,
@@ -100,7 +106,7 @@ export default function App() {
           <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-on-primary">
             <AudioLines className="size-4" aria-hidden />
           </div>
-          <span className="text-[15px] font-semibold tracking-tight">Voicely</span>
+          <span className="font-display text-[16px] font-semibold tracking-tight">Voicely</span>
         </div>
         <nav className="flex flex-col gap-0.5" aria-label="Main">
           {NAV.map(({ id, label, icon: Icon }) => (
@@ -121,7 +127,7 @@ export default function App() {
           ))}
         </nav>
         <div className="mt-auto">
-          <StatusPill status={status} />
+          <StatusPill status={status} level={level} />
         </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
