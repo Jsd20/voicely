@@ -290,9 +290,11 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 let sidecar: State<SidecarHandle> = window.app_handle().state();
+                let sidecar = sidecar.0.clone();
                 // Closing stdin lets the sidecar exit cleanly; kill as backstop.
-                *sidecar.0.stdin.lock().unwrap() = None;
-                if let Some(mut child) = sidecar.0.child.lock().unwrap().take() {
+                *sidecar.stdin.lock().unwrap() = None;
+                let child = sidecar.child.lock().unwrap().take();
+                if let Some(mut child) = child {
                     std::thread::sleep(Duration::from_millis(300));
                     let _ = child.kill();
                 }
