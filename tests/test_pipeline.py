@@ -20,7 +20,7 @@ TRANSCRIPT = (
 
 @pytest.fixture
 def app(tmp_path):
-    cfg = Config(vault_dir=str(tmp_path / "vault"), encrypt_at_rest=True)
+    cfg = Config(db_path=str(tmp_path / "voicely.db"))
     application = VoicelyApp(cfg)
     yield application
     application.shutdown()
@@ -69,7 +69,9 @@ def test_finish_meeting_saves_note_with_action_items(app):
     assert "**Transcript:**" in note.body
     assert "um" not in note.body.lower().split()  # cleaned (local fallback)
     assert "- [ ] **Alice:** Finalize the pricing page by Thursday" in note.body
-    assert app.store.get_action_items(note.id) == json.loads(TASKS_JSON)["tasks"]
+    stored = [{k: t[k] for k in ("assignee", "task", "due_date")}
+              for t in app.store.get_action_items(note.id)]
+    assert stored == json.loads(TASKS_JSON)["tasks"]
     assert results and results[0].note_id == note.id
 
 

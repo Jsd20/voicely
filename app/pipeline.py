@@ -7,9 +7,13 @@ transcript text (logs/notifications stay metadata-only).
 
 Three global hotkeys:
   - dictation (press-and-hold): transcribe -> clean -> inject at cursor
-  - note (press-and-hold): transcribe -> clean -> save to the vault + index
+  - note (press-and-hold): transcribe -> clean -> save to the database + index
   - meeting (toggle): record a whole meeting; on stop, save transcript and
     extract action items into the note ("meeting done" trigger)
+
+In the Tauri frontend the hotkeys are registered by the shell instead
+(global-shortcut plugin); it drives the same start/finish methods through
+the sidecar protocol.
 """
 
 import threading
@@ -19,7 +23,6 @@ from datetime import datetime
 from .audio import Recorder
 from .cleanup import clean_transcript
 from .config import Config
-from .crypto import VaultCrypto
 from .hotkey import HotkeyManager
 from .injection import inject_text
 from .note_store import Note, NoteStore, make_note_id
@@ -36,8 +39,7 @@ class VoicelyApp:
         self.on_status = on_status or (lambda state, detail: None)
         self.recorder = Recorder(cfg.sample_rate)
         self.transcriber = Transcriber(cfg)
-        vault = cfg.vault_path()
-        self.store = NoteStore(vault, VaultCrypto(vault / "vault.key", cfg.encrypt_at_rest))
+        self.store = NoteStore(cfg.db_file())
         self.indexer = RagIndexer(self.store, cfg)
         self._busy = threading.Lock()
         self._mode: str | None = None  # "dictation" | "note" | "meeting"
@@ -45,13 +47,12 @@ class VoicelyApp:
 
     # --- lifecycle ---------------------------------------------------------
 
-    def startup(self) -> tuple[int, int]:
-        """Load the STT model and catch the index up with the vault."""
+    def startup(self) -> int:
+        """Load the STT model and catch the embedding index up with the DB."""
         self.transcriber._ensure_model()
-        synced = self.store.sync_from_vault()
         reindexed = self.indexer.index_all()
         self._status("idle", "ready")
-        return synced, reindexed
+        return reindexed
 
     def build_hotkeys(self) -> HotkeyManager:
         manager = HotkeyManager()
@@ -107,7 +108,7 @@ class VoicelyApp:
             except Exception as exc:  # keep the hotkey thread alive
                 self._status("error", type(exc).__name__)
 
-    # --- voice notes (save to vault, no injection) -----------------------------
+    # --- voice notes (save to the database, no injection) -----------------------
 
     def start_note(self) -> None:
         self._start("note")

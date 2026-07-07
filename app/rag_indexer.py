@@ -1,9 +1,11 @@
-"""RAG indexing and similarity search over the note vault.
+"""RAG indexing and hybrid search over the note database.
 
 Notes are split into paragraph chunks, embedded locally (see embeddings.py),
-and stored in the SQLite `embeddings` table (chunk text encrypted at rest).
+and stored in the SQLite `embeddings` table alongside the notes themselves.
 Search is brute-force cosine similarity in numpy — plenty fast for a
-personal vault of thousands of chunks, with zero native extensions.
+personal knowledge base of thousands of chunks, with zero native extensions.
+`search_hybrid` blends the semantic ranking with exact keyword matches so
+literal terms (names, error codes) are never missed.
 """
 
 from dataclasses import dataclass
@@ -15,6 +17,7 @@ from .embeddings import HASH_MODEL, embed_texts, hash_embed
 from .note_store import Note, NoteStore, content_hash
 
 MAX_CHUNK_CHARS = 1200
+KEYWORD_BONUS = 0.15  # rank boost for notes that literally contain the query
 
 
 def chunk_note(note: Note) -> list[str]:
@@ -67,9 +70,8 @@ class RagIndexer:
             conn.execute(
                 "INSERT INTO embeddings(source_type, source_id, chunk_index, "
                 "chunk_text, model, content_hash, vector) VALUES(?,?,?,?,?,?,?)",
-                ("note", note.id, i,
-                 self.store.crypto.encrypt(chunk.encode("utf-8")),
-                 model, digest, vec.astype(np.float32).tobytes()),
+                ("note", note.id, i, chunk, model, digest,
+                 vec.astype(np.float32).tobytes()),
             )
         conn.commit()
         return len(chunks)
@@ -119,19 +121,42 @@ class RagIndexer:
         matrix = np.frombuffer(b"".join(r[2] for r in rows), dtype=np.float32)
         matrix = matrix.reshape(len(rows), -1)
         scores = matrix @ query_vec[0]
-        best: dict[str, tuple[float, bytes]] = {}
-        for (note_id, chunk_blob, _), score in zip(rows, scores):
+        best: dict[str, tuple[float, str]] = {}
+        for (note_id, chunk_text, _), score in zip(rows, scores):
             if note_id not in best or score > best[note_id][0]:
-                best[note_id] = (float(score), chunk_blob)
+                best[note_id] = (float(score), chunk_text)
         ranked = sorted(best.items(), key=lambda kv: kv[1][0], reverse=True)[:top_k]
         results = []
-        for note_id, (score, chunk_blob) in ranked:
+        for note_id, (score, chunk_text) in ranked:
             note = self.store.get_note(note_id)
-            snippet = self.store.crypto.decrypt(chunk_blob).decode("utf-8")
             results.append(SearchResult(
                 note_id=note_id,
                 title=note.title if note else note_id,
                 score=score,
-                snippet=snippet[:500],
+                snippet=chunk_text[:500],
             ))
         return results
+
+    def search_hybrid(self, query: str, top_k: int = 5) -> list[SearchResult]:
+        """Semantic search blended with keyword matches.
+
+        Notes containing the query literally get a rank bonus; keyword-only
+        hits missing from the semantic top-k are appended so exact terms
+        always surface.
+        """
+        results = self.search_notes(query, top_k=top_k * 2)
+        keyword_ids = {nid for nid, _ in
+                       self.store.keyword_search(query, limit=top_k * 2)}
+        for r in results:
+            if r.note_id in keyword_ids:
+                r.score += KEYWORD_BONUS
+        seen = {r.note_id for r in results}
+        for note_id in keyword_ids - seen:
+            note = self.store.get_note(note_id)
+            if note is not None:
+                results.append(SearchResult(
+                    note_id=note_id, title=note.title,
+                    score=KEYWORD_BONUS, snippet=note.body[:500],
+                ))
+        results.sort(key=lambda r: r.score, reverse=True)
+        return results[:top_k]

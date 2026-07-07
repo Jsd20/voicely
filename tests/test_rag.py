@@ -1,4 +1,4 @@
-"""RAG indexer tests: chunking, indexing, similarity search (no network).
+"""RAG indexer tests: chunking, indexing, similarity + hybrid search (no network).
 
 Ollama embeddings are unavailable in tests (requests.post is blocked), so the
 deterministic hashing fallback is exercised — the same path used fully offline.
@@ -10,7 +10,6 @@ import pytest
 import requests
 
 from app.config import Config
-from app.crypto import VaultCrypto
 from app.embeddings import HASH_MODEL, embed_texts, hash_embed
 from app.note_store import Note, NoteStore
 from app.rag_indexer import RagIndexer, chunk_note
@@ -23,8 +22,7 @@ def cfg():
 
 @pytest.fixture
 def store(tmp_path):
-    crypto = VaultCrypto(tmp_path / "vault.key", enabled=True)
-    s = NoteStore(tmp_path / "vault", crypto)
+    s = NoteStore(tmp_path / "voicely.db")
     yield s
     s.close()
 
@@ -58,6 +56,12 @@ NOTES = [
 ]
 
 
+def index_all_notes(store, indexer):
+    for n in NOTES:
+        store.save_note(n)
+        indexer.index_note(n)
+
+
 def test_hash_embed_deterministic_and_normalized():
     a = hash_embed(["hello world"])
     b = hash_embed(["hello world"])
@@ -79,9 +83,7 @@ def test_chunk_note_splits_long_bodies():
 
 
 def test_index_and_search_returns_relevant_note(indexer, store):
-    for n in NOTES:
-        store.save_note(n)
-        indexer.index_note(n)
+    index_all_notes(store, indexer)
     results = indexer.search_notes("kubernetes cluster rollout", top_k=2)
     assert results
     assert results[0].note_id == "note-1"
@@ -99,24 +101,29 @@ def test_index_all_skips_unchanged_notes(indexer, store):
     assert indexer.index_all() == 1
 
 
-def test_chunk_text_encrypted_in_db(indexer, store):
-    n = NOTES[0]
-    store.save_note(n)
-    indexer.index_note(n)
-    store.close()
-    raw = (store.vault_dir / "index.db").read_bytes()
-    assert b"payment service" not in raw
+def test_hybrid_search_boosts_literal_matches(indexer, store):
+    index_all_notes(store, indexer)
+    results = indexer.search_hybrid("newsletter redesign", top_k=3)
+    assert results and results[0].note_id == "note-2"
+
+
+def test_hybrid_search_surfaces_keyword_only_hits(indexer, store):
+    index_all_notes(store, indexer)
+    # An unindexed note is invisible to semantic search but has the literal term.
+    extra = note("note-4", "Vendor call", "Discussed the Zephyrix-9000 contract.")
+    store.save_note(extra)
+    results = indexer.search_hybrid("Zephyrix-9000", top_k=5)
+    assert any(r.note_id == "note-4" for r in results)
 
 
 def test_search_empty_index(indexer):
     assert indexer.search_notes("anything") == []
+    assert indexer.search_hybrid("anything") == []
 
 
 def test_search_falls_back_to_hash_rows_on_model_mismatch(indexer, store, cfg):
     """Notes indexed offline (hash) must stay findable once Ollama is back."""
-    for n in NOTES:
-        store.save_note(n)
-        indexer.index_note(n)  # hash model (network blocked by fixture)
+    index_all_notes(store, indexer)  # hash model (network blocked by fixture)
 
     fake = mock.Mock()
     fake.raise_for_status.return_value = None

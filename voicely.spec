@@ -1,4 +1,6 @@
-# PyInstaller spec for Voicely (one-dir build).
+# PyInstaller spec for the Voicely backend (one-dir build).
+# Packages `python -m app` (console / --sidecar / --mcp) so the Tauri shell
+# and Claude Desktop can run it without a Python install.
 # Build with: pyinstaller voicely.spec
 
 from PyInstaller.utils.hooks import collect_all
@@ -15,12 +17,6 @@ hiddenimports += [
     "sounddevice",
     "win32clipboard",
     "win32api",
-    "win32crypt",
-    "uvicorn.logging",
-    "uvicorn.loops.auto",
-    "uvicorn.protocols.http.auto",
-    "uvicorn.protocols.websockets.auto",
-    "uvicorn.lifespan.on",
 ]
 
 a = Analysis(
@@ -42,7 +38,7 @@ exe = EXE(
     exclude_binaries=True,
     name="voicely",
     debug=False,
-    console=True,  # keep the console for status output; --tray hides workflow in the tray
+    console=True,  # stdio is the protocol channel for --sidecar / --mcp
     upx=False,
 )
 
