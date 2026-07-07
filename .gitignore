@@ -9,3 +9,7 @@ vault/
 *.db
 .voicely/
 
+node_modules/
+ui/dist/
+ui/src-tauri/target/
+ui/src-tauri/gen/

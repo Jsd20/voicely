@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Semantic tokens — light by default, dark via prefers-color-scheme. */
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --primary: #0d9488;
+  --primary-strong: #0f766e;
+  --on-primary: #ffffff;
+  --accent: #ea580c;
+  --danger: #dc2626;
+  --ok: #16a34a;
+  --rec: #ef4444;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120;
+    --surface: #101828;
+    --surface-2: #1a2438;
+    --border: #253046;
+    --text: #e6ebf2;
+    --text-muted: #8b98ad;
+    --primary: #14b8a6;
+    --primary-strong: #2dd4bf;
+    --on-primary: #042f2e;
+    --accent: #fb923c;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --rec: #f87171;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-ink-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-rec: var(--rec);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg text-ink font-sans antialiased text-[14px];
+  overscroll-behavior: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@keyframes pulse-rec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.animate-rec {
+  animation: pulse-rec 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rec {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
