@@ -22,7 +22,7 @@
         "label": "hud",
         "title": "Voicely HUD",
         "url": "hud.html",
-        "width": 320,
+        "width": 380,
         "height": 88,
         "resizable": false,
         "decorations": false,

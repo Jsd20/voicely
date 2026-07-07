@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Ring, type RingPhase } from "./components/Ring";
 import { onLevel, onStatus } from "./lib/backend";
 
-const BAR_COUNT = 21;
+const BAR_COUNT = 17;
 
 const LABEL: Record<RingPhase, string> = {
   idle: "STANDBY",
@@ -70,13 +70,13 @@ export default function Hud() {
 
   return (
     <div className="flex h-full items-center justify-center">
-      <div className="flex h-[72px] w-[300px] items-center gap-3.5 rounded-2xl border border-line bg-surface/95 px-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+      <div className="flex h-[72px] w-[356px] items-center gap-3.5 rounded-2xl border border-line bg-surface/95 px-4 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
         <Ring phase={phase} level={level} size={44} strokeWidth={3} />
         <div className="flex h-9 flex-1 items-center gap-[3px]" aria-hidden>
           {bars.map((b, i) => (
             <span
               key={i}
-              className="w-[5px] flex-1 rounded-full"
+              className="flex-1 rounded-full"
               style={{
                 height: `${Math.round(4 + (live ? b : 0) * 30)}px`,
                 background: "var(--rec)",
@@ -87,7 +87,7 @@ export default function Hud() {
           ))}
         </div>
         <span
-          className={`w-[86px] text-right font-mono text-[10px] font-medium tracking-[0.14em] ${LABEL_COLOR[phase]}`}
+          className={`w-[92px] shrink-0 text-right font-mono text-[10px] font-medium tracking-[0.14em] ${LABEL_COLOR[phase]}`}
           role="status"
         >
           {LABEL[phase]}
