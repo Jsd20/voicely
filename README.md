@@ -220,7 +220,7 @@ Set `"delivery_method"` in `config.json` (or the Settings view):
 | `ollama_model` | `llama3.1:8b` | Chat model for cleanup / tasks / answers. |
 | `embed_model` | `nomic-embed-text` | Ollama embedding model for the index. |
 | `min_words_for_llm` | `10` | Shorter utterances skip Ollama entirely. |
-| `ollama_timeout_s` | `30` | Per-request timeout for Ollama calls. Raise it for large or "thinking" models. |
+| `ollama_timeout_s` | `300` | Per-request timeout (seconds) for Ollama calls. Lower it for snappy small models; the default is generous for large or "thinking" models. |
 | `sample_rate` | `16000` | Mic capture sample rate (Hz), matched to what Whisper expects. |
 | `db_path` | `voicely.db` | The single SQLite database (relative to the app folder). |
 | `save_dictations` | `true` | Also save every dictation into the knowledge base. |
@@ -243,7 +243,7 @@ Set `"delivery_method"` in `config.json` (or the Settings view):
 | HUD never appears; status shows `backend exited` | The Tauri shell couldn't start Python. It tries the repo `.venv`, then `VOICELY_PYTHON`, then `python` on `PATH` — make sure one of them has the deps installed (`pip install -r requirements.txt`). |
 | "could not locate Voicely root" | The shell looks upward for `config.json`/`config.example.json`. Run from the repo (or set `VOICELY_ROOT`). |
 | Cleanup does nothing / tasks never extracted | Ollama isn't running or the model isn't pulled. Everything still works (rule-based cleanup, no tasks); run `ollama serve` and `ollama pull <model>` to enable the LLM path. |
-| Long "thinking" model times out | Raise `ollama_timeout_s` in `config.json` (the default is 30 s). |
+| Long "thinking" model times out | Raise `ollama_timeout_s` in `config.json` (the default is 300 s). |
 | A hotkey does nothing | Another app owns that combo. In the desktop app a conflict surfaces as an error status; change the binding in **Settings**. |
 | Dictation replaced my clipboard image | The `clipboard` delivery method only restores previous **text**; non-text clipboard content (images, files) is lost. Use `delivery_method = "sendinput"` to avoid touching the clipboard. |
 | Text pastes into some apps but not others | Some apps (terminals, VMs, RDP) block programmatic paste. Switch that app to `sendinput`. |
