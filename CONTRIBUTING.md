@@ -1,7 +1,7 @@
 # Contributing to Voicely
 
 Thanks for your interest! Voicely is a local-first dictation app and personal
-knowledge base. Contributions of all kinds are welcome — bug reports, fixes,
+knowledge base. Contributions of all kinds are welcome - bug reports, fixes,
 docs, and features that respect the project's core promise.
 
 ## The one rule that isn't negotiable
@@ -11,11 +11,11 @@ user's own Ollama endpoint (`cfg.ollama_url`, loopback by default). No
 telemetry, no analytics, no crash reporters, no auto-update pings, no
 third-party HTTP. A PR that adds an outbound call to any other host will be
 declined regardless of how useful the feature is. If you think a feature
-genuinely needs the network, open an issue to discuss it first — it would have
+genuinely needs the network, open an issue to discuss it first - it would have
 to be opt-in, off by default, and clearly disclosed.
 
 Related invariants:
-- **Logs and status events carry metadata only** — never transcript or note
+- **Logs and status events carry metadata only** - never transcript or note
   text. (`on_status` details, sidecar events, console output.)
 - **Transcripts and notes are untrusted content.** Any text sent to Ollama
   must go in a user/data turn under a system prompt that tells the model to
@@ -63,8 +63,8 @@ npm run tauri dev           # smoke-test the desktop app
   see `tests/test_audit_fixes.py` for examples covering storage, injection,
   prompt carriage and the metadata-only logging guarantee.
 - **Storage writes take `NoteStore.lock`.** The connection is shared across
-  threads and processes — see `ARCHITECTURE.md` § Storage layer.
-- **Keep stdout clean in `--sidecar` and `--mcp` modes** — stdout is the
+  threads and processes - see `ARCHITECTURE.md` § Storage layer.
+- **Keep stdout clean in `--sidecar` and `--mcp` modes** - stdout is the
   protocol channel there. Use the status/event callbacks instead of printing.
 - **Don't break "one SQLite file."** No WAL, no extra sidecar files, no second
   database.
@@ -73,7 +73,7 @@ npm run tauri dev           # smoke-test the desktop app
 
 Open an issue with: what you did, what you expected, what happened, your OS,
 Python/Node versions, and the chat/embedding models you're running. Please
-**do not paste transcript or note content** you consider private — a
+**do not paste transcript or note content** you consider private - a
 redacted repro is fine.
 
 ## Commit / PR hygiene

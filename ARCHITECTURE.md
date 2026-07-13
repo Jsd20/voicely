@@ -19,13 +19,13 @@ Tauri desktop app (React/TS)                Claude Desktop
       faster-whisper · Ollama (127.0.0.1) · voicely.db
 ```
 
-- **`--sidecar`** (`app/sidecar.py`) — the desktop app's backend. Speaks
+- **`--sidecar`** (`app/sidecar.py`) - the desktop app's backend. Speaks
   newline-delimited JSON on stdin/stdout; owns audio capture, STT, cleanup,
   injection, storage and indexing.
-- **`--mcp`** (`app/mcp_server.py`) — a Model Context Protocol server for
+- **`--mcp`** (`app/mcp_server.py`) - a Model Context Protocol server for
   Claude Desktop. Read-mostly: it only touches the database and Ollama, never
   loads the STT model.
-- **(default)** (`app/__main__.py`) — a headless console mode with its own
+- **(default)** (`app/__main__.py`) - a headless console mode with its own
   global hotkeys, useful for development without the UI.
 
 The sidecar and MCP server can run **at the same time as two separate OS
@@ -38,14 +38,14 @@ Every outbound network call in the codebase targets `cfg.ollama_url`
 (default `http://127.0.0.1:11434`). There is no other HTTP client, no
 telemetry, and the webview's CSP forbids network access. Any change that adds
 an outbound call to a non-Ollama host is a breaking change to the product's
-core promise — don't.
+core promise - don't.
 
 ## Ingestion → storage → query pipeline
 
 ### 1. Capture (`app/audio.py`)
 `Recorder` buffers 16 kHz mono float32 audio between `start()` and `stop()`.
 While recording it also emits per-block **RMS amplitude scalars** via
-`on_level` (~31/sec) — a number, never raw audio — which the sidecar forwards
+`on_level` (~31/sec) - a number, never raw audio - which the sidecar forwards
 to the HUD. Capture is batch, not streaming: the whole utterance is returned
 on `stop()` and transcribed in one pass.
 
@@ -60,7 +60,7 @@ audio. Output: a plain transcript string (`""` if silence).
 longer ones go to Ollama (`ollama`), falling back to rules if Ollama is down
 (`local-fallback`). **All three Ollama-facing prompts (cleanup, QA, task
 extraction) instruct the model to treat the text as data and ignore embedded
-instructions** — transcripts and notes are untrusted content.
+instructions** - transcripts and notes are untrusted content.
 
 ### 4. Deliver / persist (three flows, orchestrated by `app/pipeline.py`)
 `VoicelyApp` wires the pieces and exposes the three capture flows. A single
@@ -74,7 +74,7 @@ prevents cross-flow interleaving.
 | Meeting | toggle | clean → save meeting + extract action items (`app/task_extractor.py`) + index |
 
 Feedback flows through an `on_status(state, detail)` callback. **`detail` is
-metadata only** (mode, duration, method, note id, exception *type*) — never
+metadata only** (mode, duration, method, note id, exception *type*) - never
 transcript text. Preserve that when adding statuses.
 
 ### 5. Index (`app/rag_indexer.py` + `app/embeddings.py`)
@@ -87,7 +87,7 @@ Every vector is tagged with the model that produced it, and both embedders
 return **L2-normalized** vectors, so search is a plain dot product (= cosine).
 
 `index_all()` runs at startup: it re-embeds any note whose content hash or
-embedding model has changed since last run — this is how notes indexed with
+embedding model has changed since last run - this is how notes indexed with
 the offline hash fallback get upgraded to real embeddings once Ollama is back.
 
 ### 6. Query (`app/rag_indexer.py`, `app/qa.py`)
@@ -114,7 +114,7 @@ One SQLite file, four tables: `notes`, `meetings`, `action_items`,
   5 s `busy_timeout` covers cross-process contention with the MCP server.
 - **Meetings live in two tables.** `save_meeting` writes both `meetings` and a
   rendered `notes` row. Therefore `delete_note` must cascade to `meetings` and
-  `action_items` (it does) — the `action_items → meetings` foreign key is
+  `action_items` (it does) - the `action_items → meetings` foreign key is
   declared but **not enforced** (`PRAGMA foreign_keys` is off), so cascades are
   explicit in code, not automatic.
 - **Action-item rendering** is delimited by a hidden HTML-comment marker
@@ -142,7 +142,7 @@ webview as `sidecar-event`), register global hotkeys (surfacing conflicts as
 error statuses), drive the click-through HUD window (`set_ignore_cursor_events`
 + a show/hide generation counter), and tear the sidecar down when the main
 window closes. The HUD window must keep `label: "hud"` and the main window
-`label: "main"` — the shutdown path keys on `"main"`.
+`label: "main"` - the shutdown path keys on `"main"`.
 
 ## Frontend (`ui/src/`)
 

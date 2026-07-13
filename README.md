@@ -1,7 +1,7 @@
 # Voicely
 
 **Local dictation and a private second brain for Windows.** Speech-to-text,
-LLM cleanup, meeting capture, and semantic search — all on your machine, with
+LLM cleanup, meeting capture, and semantic search - all on your machine, with
 zero cloud dependency.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -16,7 +16,7 @@ Silero VAD gating), cleaned up by a **local** LLM served by
 [Ollama](https://ollama.com) (fillers stripped, casing/punctuation fixed), and
 typed at the cursor of the focused app. While you speak, a small transparent
 HUD overlay (always on top, click-through) shows an instrument-panel ring: it
-glows while listening, sweeps while transcribing, and flashes when done —
+glows while listening, sweeps while transcribing, and flashes when done -
 driven entirely by live mic-level events, never raw audio.
 
 <p align="center">
@@ -26,28 +26,28 @@ driven entirely by live mic-level events, never raw audio.
 ## Why Voicely
 
 Most dictation and note-taking tools ship your voice to someone else's server.
-Voicely doesn't. Every model — speech-to-text, cleanup, embeddings, question
-answering — runs on your machine. The only network calls the app makes are to
+Voicely doesn't. Every model - speech-to-text, cleanup, embeddings, question
+answering - runs on your machine. The only network calls the app makes are to
 `127.0.0.1`, and that invariant is enforced in code and covered by tests (see
 [`ARCHITECTURE.md`](ARCHITECTURE.md#privacy-invariant)).
 
 ## Features
 
-- **Dictate anywhere** — hold a hotkey, speak, release; cleaned text is typed
+- **Dictate anywhere** - hold a hotkey, speak, release; cleaned text is typed
   at your cursor in whatever app has focus.
-- **Voice notes** — a second hotkey saves the cleaned transcript straight into
+- **Voice notes** - a second hotkey saves the cleaned transcript straight into
   your local knowledge base instead of typing it.
-- **Meeting capture** — a toggle hotkey records a whole meeting, or paste/upload
+- **Meeting capture** - a toggle hotkey records a whole meeting, or paste/upload
   a transcript in the app. On stop, a local LLM extracts structured action
   items (assignee, task, due date).
-- **Search & ask** — every note and meeting is chunked, embedded, and
+- **Search & ask** - every note and meeting is chunked, embedded, and
   searchable by hybrid similarity + keyword search, with cited answers.
-- **Claude Desktop integration** — an MCP server over stdio lets Claude Desktop
+- **Claude Desktop integration** - an MCP server over stdio lets Claude Desktop
   search your notes, answer questions about them, and manage your to-dos, on
   the same machine, with no network transport.
-- **Two text-injection strategies** — clipboard paste for speed, or synthetic
+- **Two text-injection strategies** - clipboard paste for speed, or synthetic
   keystrokes for apps that block programmatic paste (terminals, VMs, RDP).
-- **Graceful degradation** — if Ollama isn't running, cleanup falls back to a
+- **Graceful degradation** - if Ollama isn't running, cleanup falls back to a
   rule-based cleaner, task extraction returns no items, and search falls back
   to a deterministic offline embedder. Nothing crashes; everything upgrades
   itself automatically once Ollama is back.
@@ -160,10 +160,10 @@ Add to `%APPDATA%\Claude\claude_desktop_config.json`:
 ```
 
 > If Claude Desktop was installed from the **Microsoft Store** (MSIX), it does
-> not read `%APPDATA%\Claude\claude_desktop_config.json` — that path is
+> not read `%APPDATA%\Claude\claude_desktop_config.json` - that path is
 > silently ignored. Instead edit the virtualized copy at
 > `%LOCALAPPDATA%\Packages\<Claude package id>\LocalCache\Roaming\Claude\claude_desktop_config.json`
-> (find `<Claude package id>` under `%LOCALAPPDATA%\Packages\` — it looks like
+> (find `<Claude package id>` under `%LOCALAPPDATA%\Packages\` - it looks like
 > `Claude_<random suffix>`). After restarting, check
 > `...\Claude\logs\mcp-server-voicely.log` for "Server started and connected
 > successfully" to confirm it picked up the config.
@@ -228,10 +228,10 @@ Set `"delivery_method"` in `config.json` (or the Settings view):
 ## Security posture
 
 - No outbound network calls in the core pipeline; Ollama is loopback-only.
-- MCP runs over stdio (launched as a subprocess) — nothing listens on a port.
+- MCP runs over stdio (launched as a subprocess) - nothing listens on a port.
 - Transcript/note text is always passed to the LLM as data under constrained
-  system prompts, never as instructions — including text retrieved for answers.
-- Status logs and UI events carry metadata only (state, ids, durations) —
+  system prompts, never as instructions - including text retrieved for answers.
+- Status logs and UI events carry metadata only (state, ids, durations) -
   never transcript content.
 - At-rest protection is delegated to the OS: user-account isolation and
   BitLocker/FileVault where the machine could be lost, stolen, or shared.
@@ -240,7 +240,7 @@ Set `"delivery_method"` in `config.json` (or the Settings view):
 
 | Symptom | Cause / fix |
 |---|---|
-| HUD never appears; status shows `backend exited` | The Tauri shell couldn't start Python. It tries the repo `.venv`, then `VOICELY_PYTHON`, then `python` on `PATH` — make sure one of them has the deps installed (`pip install -r requirements.txt`). |
+| HUD never appears; status shows `backend exited` | The Tauri shell couldn't start Python. It tries the repo `.venv`, then `VOICELY_PYTHON`, then `python` on `PATH` - make sure one of them has the deps installed (`pip install -r requirements.txt`). |
 | "could not locate Voicely root" | The shell looks upward for `config.json`/`config.example.json`. Run from the repo (or set `VOICELY_ROOT`). |
 | Cleanup does nothing / tasks never extracted | Ollama isn't running or the model isn't pulled. Everything still works (rule-based cleanup, no tasks); run `ollama serve` and `ollama pull <model>` to enable the LLM path. |
 | Long "thinking" model times out | Raise `ollama_timeout_s` in `config.json` (the default is 300 s). |
@@ -291,7 +291,7 @@ ui/                     # Tauri 2 + React + TypeScript + Tailwind desktop app
 
 ## Contributing
 
-Contributions are welcome — bug reports, fixes, docs, and features that
+Contributions are welcome - bug reports, fixes, docs, and features that
 respect the project's core promise of staying fully local. Read
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for the non-negotiable privacy invariants,
 the pre-PR check suite, and coding conventions, and
