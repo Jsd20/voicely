@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   EmptyState,
+  IconTile,
   Input,
   Label,
   SectionTitle,
@@ -16,6 +17,7 @@ interface UploadResult {
   note_id: string;
   title: string;
   tasks: Pick<TaskItem, "assignee" | "task" | "due_date">[];
+  warning?: string | null;
 }
 
 export default function Meetings() {
@@ -123,10 +125,16 @@ export default function Meetings() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : result.warning ? null : (
               <p className="mt-1 text-xs text-ink-muted">No action items found.</p>
             )}
           </div>
+        )}
+        {result?.warning && (
+          <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+            Couldn’t extract action items — {result.warning} The transcript was still
+            saved; try again, or raise the Ollama timeout in Settings.
+          </p>
         )}
       </Card>
 
@@ -141,8 +149,8 @@ export default function Meetings() {
           <ul className="flex flex-col gap-2">
             {meetings.map((m) => (
               <li key={m.id}>
-                <Card className="flex items-center gap-3 p-3">
-                  <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden />
+                <Card className="group flex items-center gap-3 p-3 transition-colors duration-150 hover:border-primary/40">
+                  <IconTile icon={FileText} tone="accent" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{m.title}</p>
                     <time className="font-mono text-[11px] text-ink-muted">

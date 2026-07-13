@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Ring, type RingPhase } from "./components/Ring";
+import TitleBar from "./components/TitleBar";
 import { call, onLevel, onStatus, type Status } from "./lib/backend";
 import Dictation from "./views/Dictation";
 import Explorer from "./views/Explorer";
@@ -100,39 +101,42 @@ export default function App() {
   }[view];
 
   return (
-    <div className="flex h-full">
-      <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-surface p-3">
-        <div className="mb-4 flex items-center gap-2 px-1.5 pt-1">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-on-primary">
-            <AudioLines className="size-4" aria-hidden />
+    <div className="flex h-full flex-col">
+      <TitleBar />
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-surface p-3">
+          <div className="mb-4 flex items-center gap-2 px-1.5 pt-1">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-on-primary shadow-pop">
+              <AudioLines className="size-4" aria-hidden />
+            </div>
+            <span className="font-display text-[16px] font-semibold tracking-tight">Voicely</span>
           </div>
-          <span className="font-display text-[16px] font-semibold tracking-tight">Voicely</span>
-        </div>
-        <nav className="flex flex-col gap-0.5" aria-label="Main">
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setView(id)}
-              aria-current={view === id ? "page" : undefined}
-              className={clsx(
-                "flex h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150",
-                view === id
-                  ? "bg-primary/12 font-medium text-primary-strong"
-                  : "text-ink-muted hover:bg-surface-2 hover:text-ink",
-              )}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </nav>
-        <div className="mt-auto">
-          <StatusPill status={status} level={level} />
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl p-6">{View}</div>
-      </main>
+          <nav className="flex flex-col gap-0.5" aria-label="Main">
+            {NAV.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setView(id)}
+                aria-current={view === id ? "page" : undefined}
+                className={clsx(
+                  "flex h-9 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 text-sm transition-colors duration-150",
+                  view === id
+                    ? "border-primary/25 bg-primary/15 font-semibold text-primary-strong"
+                    : "border-transparent text-ink-muted hover:bg-surface-2 hover:text-ink",
+                )}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-auto">
+            <StatusPill status={status} level={level} />
+          </div>
+        </aside>
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-3xl p-6">{View}</div>
+        </main>
+      </div>
     </div>
   );
 }

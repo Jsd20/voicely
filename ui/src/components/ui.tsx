@@ -15,23 +15,31 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 export function Button({
   variant = "secondary",
   busy = false,
+  pill = false,
   className,
   children,
   disabled,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  busy?: boolean;
+  /** Full-rounded shape for hero/primary-action CTAs. */
+  pill?: boolean;
+}) {
   const styles: Record<Variant, string> = {
     primary:
-      "bg-primary text-on-primary hover:bg-primary-strong border-transparent font-medium",
-    secondary: "bg-surface-2 hover:bg-line border-line",
-    ghost: "bg-transparent hover:bg-surface-2 border-transparent",
-    danger: "bg-transparent text-danger hover:bg-danger/10 border-transparent",
+      "bg-primary text-on-primary hover:bg-primary-strong border-transparent font-semibold shadow-pop",
+    secondary: "bg-surface-2 hover:bg-line border-line font-medium",
+    ghost: "bg-transparent hover:bg-surface-2 border-transparent font-medium",
+    danger: "bg-transparent text-danger hover:bg-danger/10 border-transparent font-medium",
   };
   return (
     <button
       className={clsx(
-        "inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3.5 text-sm transition-colors duration-150",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 border px-3.5 text-sm transition-all duration-150",
+        "active:scale-[0.97]",
+        "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+        pill ? "rounded-full" : "rounded-lg",
         styles[variant],
         className,
       )}
@@ -44,12 +52,51 @@ export function Button({
   );
 }
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+export function Card({
+  className,
+  elevated = false,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { elevated?: boolean }) {
   return (
     <div
-      className={clsx("rounded-xl border border-line bg-surface p-4", className)}
+      className={clsx(
+        "rounded-xl border border-line bg-surface p-4 shadow-card",
+        elevated && "bg-surface-2",
+        className,
+      )}
       {...props}
     />
+  );
+}
+
+const ICON_TILE_TONES = {
+  neutral: "bg-surface-2 text-ink-muted group-hover:bg-line group-hover:text-ink",
+  primary: "bg-primary/12 text-primary-strong group-hover:bg-primary group-hover:text-on-primary",
+  accent: "bg-accent/12 text-accent group-hover:bg-accent group-hover:text-on-primary",
+} as const;
+
+/** Tinted icon-in-rounded-square used to badge a card by content type
+ * (dictation vs. voice note vs. meeting). Pair with a `group` ancestor for
+ * the hover fill-in. */
+export function IconTile({
+  icon: Icon,
+  tone = "neutral",
+  className,
+}: {
+  icon: typeof Loader2;
+  tone?: keyof typeof ICON_TILE_TONES;
+  className?: string;
+}) {
+  return (
+    <div
+      className={clsx(
+        "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
+        ICON_TILE_TONES[tone],
+        className,
+      )}
+    >
+      <Icon className="size-[18px]" aria-hidden />
+    </div>
   );
 }
 

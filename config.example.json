@@ -4,17 +4,15 @@
   "whisper_compute_type": "int8",
   "vad_filter": true,
   "hotkey": "control + shift + space",
+  "note_hotkey": "control + shift + n",
+  "meeting_hotkey": "control + shift + m",
   "delivery_method": "clipboard",
   "ollama_url": "http://127.0.0.1:11434",
-  "ollama_model": "qwen3:8b",
-  "ollama_timeout_s": 120,
+  "ollama_model": "llama3.1:8b",
+  "ollama_timeout_s": 300.0,
+  "embed_model": "nomic-embed-text",
   "min_words_for_llm": 10,
   "sample_rate": 16000,
-  "cloud_formatter_enabled": false,
-  "cloud_formatter_url": "",
   "db_path": "voicely.db",
-  "save_dictations": true,
-  "embed_model": "nomic-embed-text",
-  "note_hotkey": "control + shift + n",
-  "meeting_hotkey": "control + shift + m"
+  "save_dictations": true
 }

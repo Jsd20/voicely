@@ -29,11 +29,9 @@ class Config:
     delivery_method: str = "clipboard"  # "clipboard" or "sendinput"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "llama3.1:8b"
-    ollama_timeout_s: float = 30.0
+    ollama_timeout_s: float = 300.0
     min_words_for_llm: int = 10
     sample_rate: int = 16000
-    cloud_formatter_enabled: bool = False  # off by default; core path is fully local
-    cloud_formatter_url: str = ""
     # --- storage & knowledge base ---
     db_path: str = "voicely.db"  # single SQLite file: notes, meetings, tasks, embeddings
     save_dictations: bool = True  # store every dictation as a note
@@ -54,7 +52,7 @@ def load_config(path: str | Path | None = None) -> Config:
     if not path.exists() and getattr(sys, "frozen", False):
         # PyInstaller build: no user config next to the exe yet; use the
         # bundled template from _internal.
-        bundled = Path(getattr(sys, "_MEIPASS", "")) / "config.json"
+        bundled = Path(getattr(sys, "_MEIPASS", "")) / "config.example.json"
         if bundled.exists():
             path = bundled
     data = {}

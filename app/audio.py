@@ -42,6 +42,14 @@ class Recorder:
     def start(self) -> None:
         import sounddevice as sd  # deferred: lets tests run without an audio device
 
+        if self._stream is not None:
+            # A start() without an intervening stop() (e.g. a duplicate
+            # hotkey-press event) would otherwise leak the old PortAudio
+            # stream: its native callback thread keeps running, orphaned,
+            # still holding the input device.
+            self._stream.stop()
+            self._stream.close()
+            self._stream = None
         with self._lock:
             self._frames = []
         self._stream = sd.InputStream(

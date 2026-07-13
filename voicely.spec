@@ -23,7 +23,7 @@ a = Analysis(
     ["voicely.py"],
     pathex=[],
     binaries=binaries,
-    datas=datas + [("config.json", ".")],
+    datas=datas + [("config.example.json", ".")],
     hiddenimports=hiddenimports,
     excludes=["tkinter", "matplotlib", "IPython", "jupyter"],
     noarchive=False,

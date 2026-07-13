@@ -7,22 +7,24 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 /* Instrument-panel palette: graphite, brass, sage, parchment. One theme —
-   the app reads like a calm hardware panel, not a website. */
+   the app reads like a calm hardware panel, not a website. Deepened bg with
+   a wider tonal range between layers so surfaces read as distinct, lit
+   panels rather than a flat gray wash. */
 :root {
   color-scheme: dark;
-  --bg: #21201d;
-  --surface: #2b2924;
-  --surface-2: #34312a;
-  --border: #403c33;
-  --text: #ede6d8;
-  --text-muted: #a89c86;
-  --primary: #c68a3d;
-  --primary-strong: #d9a45e;
-  --on-primary: #21201d;
-  --accent: #c68a3d;
-  --danger: #cf6b5d;
-  --ok: #8fa876;
-  --rec: #c68a3d;
+  --bg: #121110;
+  --surface: #1c1a16;
+  --surface-2: #29261f;
+  --border: #544c3b;
+  --text: #f5efe2;
+  --text-muted: #b6a891;
+  --primary: #dc9a44;
+  --primary-strong: #f2b968;
+  --on-primary: #1b1610;
+  --accent: #dc9a44;
+  --danger: #e17c6c;
+  --ok: #9dbb83;
+  --rec: #dc9a44;
 }
 
 @theme inline {
@@ -42,6 +44,8 @@
   --color-danger: var(--danger);
   --color-ok: var(--ok);
   --color-rec: var(--rec);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 4px 10px -2px rgba(0, 0, 0, 0.5), 0 12px 28px -8px rgba(0, 0, 0, 0.55);
 }
 
 html,
@@ -85,6 +89,15 @@ body.hud #root {
 .animate-ring-sweep {
   animation: ring-sweep 1.1s linear infinite;
   transform-origin: center;
+}
+
+/* Hero mic dial: a resting brass glow, brighter and pulsing while listening. */
+.mic-dial {
+  box-shadow: 0 0 0 1px var(--border), 0 0 32px -6px rgba(220, 154, 68, 0.18);
+}
+
+.mic-dial-live {
+  box-shadow: 0 0 0 1px var(--primary), 0 0 48px -4px rgba(220, 154, 68, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

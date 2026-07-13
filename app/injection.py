@@ -7,6 +7,7 @@ Two delivery methods, chosen by config `delivery_method`:
 """
 
 import ctypes
+import struct
 import time
 from ctypes import wintypes
 
@@ -37,13 +38,21 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("union", _INPUTUNION)]
 
 
+def _utf16_units(text: str) -> list[int]:
+    """Text as UTF-16 code units. Characters above the BMP (emoji, some CJK
+    extensions) become a surrogate pair — two 16-bit units — which is exactly
+    what SendInput's 16-bit wScan field expects."""
+    data = text.encode("utf-16-le")
+    return list(struct.unpack(f"<{len(data) // 2}H", data))
+
+
 def _unicode_key_events(text: str) -> list:
     events = []
-    for ch in text:
+    for unit in _utf16_units(text):
         for flags in (KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP):
             inp = INPUT()
             inp.type = INPUT_KEYBOARD
-            inp.union.ki = KEYBDINPUT(0, ord(ch), flags, 0, None)
+            inp.union.ki = KEYBDINPUT(0, unit, flags, 0, None)
             events.append(inp)
     return events
 
@@ -60,12 +69,32 @@ def inject_sendinput(text: str) -> None:
 
 # --- Clipboard + Ctrl+V ------------------------------------------------------
 
+def _open_clipboard(win32clipboard, attempts: int = 10) -> None:
+    """Open the clipboard, retrying briefly: another app (a clipboard manager,
+    Office) may hold it open for a few milliseconds."""
+    last: Exception | None = None
+    for _ in range(attempts):
+        try:
+            win32clipboard.OpenClipboard()
+            return
+        except Exception as exc:  # pywintypes.error while another app holds it
+            last = exc
+            time.sleep(0.02)
+    raise OSError(f"clipboard busy after {attempts} attempts") from last
+
+
 def inject_clipboard(text: str) -> None:
-    """Paste `text` at the cursor via the clipboard, restoring what was there."""
+    """Paste `text` at the cursor via the clipboard, restoring what was there.
+
+    Note: only the previous *text* (CF_UNICODETEXT) is restored. Non-text
+    clipboard contents (images, copied files) are lost — a Windows limitation
+    of the empty/set/restore dance. Use ``delivery_method = "sendinput"`` to
+    avoid touching the clipboard entirely.
+    """
     import win32clipboard
     import win32con
 
-    win32clipboard.OpenClipboard()
+    _open_clipboard(win32clipboard)
     try:
         previous = None
         if win32clipboard.IsClipboardFormatAvailable(win32con.CF_UNICODETEXT):
@@ -79,7 +108,7 @@ def inject_clipboard(text: str) -> None:
     time.sleep(0.15)  # let the focused app read the clipboard before restoring
 
     if previous is not None:
-        win32clipboard.OpenClipboard()
+        _open_clipboard(win32clipboard)
         try:
             win32clipboard.EmptyClipboard()
             win32clipboard.SetClipboardText(previous, win32con.CF_UNICODETEXT)

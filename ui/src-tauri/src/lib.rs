@@ -134,7 +134,9 @@ fn update_hud(app: &AppHandle, state: &str, hud_gen: &Arc<AtomicU64>) {
 }
 
 /// Locate the repo/app root: VOICELY_ROOT, else the first ancestor of the
-/// executable or CWD that contains config.json.
+/// executable or CWD that contains config.json (the live config) or
+/// config.example.json (the tracked template, present on a fresh clone before
+/// the user has saved any settings).
 fn find_root() -> Option<PathBuf> {
     if let Ok(root) = std::env::var("VOICELY_ROOT") {
         return Some(PathBuf::from(root));
@@ -151,7 +153,7 @@ fn find_root() -> Option<PathBuf> {
     for base in candidates {
         let mut dir = Some(base.as_path());
         while let Some(d) = dir {
-            if d.join("config.json").is_file() {
+            if d.join("config.json").is_file() || d.join("config.example.json").is_file() {
                 return Some(d.to_path_buf());
             }
             dir = d.parent();
@@ -187,7 +189,7 @@ fn spawn_sidecar(app: &AppHandle, sidecar: Arc<Sidecar>) -> Result<(), String> {
         .current_dir(&root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -199,7 +201,27 @@ fn spawn_sidecar(app: &AppHandle, sidecar: Arc<Sidecar>) -> Result<(), String> {
 
     *sidecar.stdin.lock().unwrap() = child.stdin.take();
     let stdout = child.stdout.take().ok_or("backend stdout unavailable")?;
+    let stderr = child.stderr.take().ok_or("backend stderr unavailable")?;
     *sidecar.child.lock().unwrap() = Some(child);
+
+    // Keep the tail of stderr around so a native crash (segfault, unhandled
+    // exception outside the JSON protocol) leaves a diagnosable trace instead
+    // of a bare "backend exited".
+    let stderr_tail = Arc::new(Mutex::new(Vec::<String>::new()));
+    {
+        let stderr_tail = stderr_tail.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                eprintln!("[backend] {line}");
+                let mut tail = stderr_tail.lock().unwrap();
+                tail.push(line);
+                if tail.len() > 50 {
+                    tail.remove(0);
+                }
+            }
+        });
+    }
 
     let pending = sidecar.pending.clone();
     let app = app.clone();
@@ -221,9 +243,13 @@ fn spawn_sidecar(app: &AppHandle, sidecar: Arc<Sidecar>) -> Result<(), String> {
                 let _ = app.emit("sidecar-event", value);
             }
         }
+        let detail = match stderr_tail.lock().unwrap().last() {
+            Some(last) => format!("backend exited: {last}"),
+            None => "backend exited".to_string(),
+        };
         let _ = app.emit(
             "sidecar-event",
-            json!({"event": "status", "state": "error", "detail": "backend exited"}),
+            json!({"event": "status", "state": "error", "detail": detail}),
         );
     });
     Ok(())

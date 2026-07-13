@@ -7,7 +7,7 @@ import pytest
 import requests
 
 from app.config import Config
-from app.task_extractor import SYSTEM_PROMPT, extract_tasks
+from app.task_extractor import SYSTEM_PROMPT, TaskExtractionError, extract_tasks
 
 TRANSCRIPT = (
     "Alice said she will draft the migration spec by Friday. Bob agreed to "
@@ -67,18 +67,30 @@ def test_extract_tasks_drops_malformed_items(cfg):
     ]
 
 
-def test_extract_tasks_empty_when_ollama_down(cfg):
+def test_extract_tasks_raises_when_ollama_down(cfg):
+    # Unreachable Ollama is a failed extraction, not "no tasks found" — the
+    # caller must be able to tell the two apart, so this raises rather than
+    # silently returning [].
     with mock.patch("app.task_extractor.requests.post",
                     side_effect=requests.ConnectionError):
-        assert extract_tasks(TRANSCRIPT, cfg) == []
+        with pytest.raises(TaskExtractionError):
+            extract_tasks(TRANSCRIPT, cfg)
 
 
-def test_extract_tasks_empty_on_garbage_json(cfg):
+def test_extract_tasks_raises_on_timeout(cfg):
+    with mock.patch("app.task_extractor.requests.post",
+                    side_effect=requests.Timeout):
+        with pytest.raises(TaskExtractionError, match="timed out"):
+            extract_tasks(TRANSCRIPT, cfg)
+
+
+def test_extract_tasks_raises_on_garbage_json(cfg):
     resp = mock.Mock()
     resp.raise_for_status.return_value = None
     resp.json.return_value = {"message": {"content": "not json at all"}}
     with mock.patch("app.task_extractor.requests.post", return_value=resp):
-        assert extract_tasks(TRANSCRIPT, cfg) == []
+        with pytest.raises(TaskExtractionError):
+            extract_tasks(TRANSCRIPT, cfg)
 
 
 def test_extract_tasks_skips_empty_transcript(cfg):

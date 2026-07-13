@@ -60,10 +60,11 @@ def test_finish_meeting_saves_note_with_action_items(app):
     with mock.patch("app.cleanup.requests.post", side_effect=ollama_router), \
          mock.patch("app.embeddings.requests.post", side_effect=ollama_router), \
          mock.patch("app.task_extractor.requests.post", side_effect=ollama_router):
-        note = app.finish_meeting(TRANSCRIPT, title="Launch sync")
+        note, warning = app.finish_meeting(TRANSCRIPT, title="Launch sync")
         # The saved meeting must be retrievable via similarity search.
         results = app.indexer.search_notes("press kit agency launch")
 
+    assert warning is None
     assert note.id.startswith("meeting-")
     assert note.title == "Launch sync"
     assert "**Transcript:**" in note.body
@@ -81,7 +82,11 @@ def test_finish_meeting_without_tasks_keeps_note(app):
     with mock.patch("app.cleanup.requests.post", side_effect=requests.ConnectionError), \
          mock.patch("app.embeddings.requests.post", side_effect=requests.ConnectionError), \
          mock.patch("app.task_extractor.requests.post", side_effect=requests.ConnectionError):
-        note = app.finish_meeting("short chat with no outcomes at all today")
+        note, warning = app.finish_meeting("short chat with no outcomes at all today")
 
+    # Extraction failed (Ollama unreachable) rather than legitimately finding
+    # no tasks, so the caller must be told via `warning` — not left to infer
+    # failure from an empty task list.
+    assert warning is not None
     assert "**Action Items:**" not in note.body
     assert app.store.get_note(note.id) is not None

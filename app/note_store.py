@@ -7,6 +7,7 @@ rest is delegated to the OS (user-account isolation, BitLocker).
 
 import hashlib
 import sqlite3
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -51,6 +52,12 @@ CREATE INDEX IF NOT EXISTS idx_embeddings_source
     ON embeddings(source_type, source_id);
 """
 
+# Hidden marker delimiting the rendered action-items section inside a meeting
+# note's body. An HTML comment so it never shows in rendered Markdown, and
+# unlikely to occur verbatim in a transcript — so re-rendering splits on it
+# safely even if the transcript itself contains the "Action Items" heading.
+ACTION_ITEMS_MARKER = "\n\n<!-- voicely:action-items -->\n"
+
 
 @dataclass
 class Note:
@@ -82,11 +89,21 @@ class NoteStore:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection | None = None
+        # The connection is shared across threads (sidecar runs one thread per
+        # request; hotkey callbacks write from their own threads). SQLite's
+        # serialized mode prevents corruption, but transaction boundaries are
+        # per-connection, so writes must not interleave. Serialize them here.
+        # Reentrant so composite writers (save_meeting -> save_note) work.
+        self.lock = threading.RLock()
 
     @property
     def conn(self) -> sqlite3.Connection:
         if self._conn is None:
             self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            # Retry rather than fail immediately if another process (the MCP
+            # server) holds a write lock. We keep a single .db file (no WAL) so
+            # the "everything in one file" invariant holds.
+            self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.executescript(SCHEMA)
         return self._conn
 
@@ -98,16 +115,17 @@ class NoteStore:
     # --- notes ------------------------------------------------------------
 
     def save_note(self, note: Note) -> None:
-        self.conn.execute(
-            "INSERT INTO notes(id, title, created, tags, participants, content, "
-            "content_hash) VALUES(?,?,?,?,?,?,?) "
-            "ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
-            "tags=excluded.tags, participants=excluded.participants, "
-            "content=excluded.content, content_hash=excluded.content_hash",
-            (note.id, note.title, note.date, ",".join(note.tags),
-             ",".join(note.participants), note.body, content_hash(note.body)),
-        )
-        self.conn.commit()
+        with self.lock:
+            self.conn.execute(
+                "INSERT INTO notes(id, title, created, tags, participants, content, "
+                "content_hash) VALUES(?,?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
+                "tags=excluded.tags, participants=excluded.participants, "
+                "content=excluded.content, content_hash=excluded.content_hash",
+                (note.id, note.title, note.date, ",".join(note.tags),
+                 ",".join(note.participants), note.body, content_hash(note.body)),
+            )
+            self.conn.commit()
 
     def get_note(self, note_id: str) -> Note | None:
         row = self.conn.execute(
@@ -134,13 +152,25 @@ class NoteStore:
                  "tags": _split_csv(r[3]), "preview": r[4]} for r in rows]
 
     def delete_note(self, note_id: str) -> bool:
-        cur = self.conn.execute("DELETE FROM notes WHERE id=?", (note_id,))
-        self.conn.execute(
-            "DELETE FROM embeddings WHERE source_type='note' AND source_id=?",
-            (note_id,),
-        )
-        self.conn.commit()
-        return cur.rowcount > 0
+        """Delete a note and everything derived from it.
+
+        A meeting is stored in both `meetings` and `notes`, so deleting a
+        meeting note must also drop the `meetings` row and its `action_items`
+        — otherwise the to-do list and meeting list keep showing an item whose
+        note is gone. (The `action_items -> meetings` foreign key is not
+        enforced at the SQLite level, so we cascade explicitly here.)
+        """
+        with self.lock:
+            cur = self.conn.execute("DELETE FROM notes WHERE id=?", (note_id,))
+            self.conn.execute(
+                "DELETE FROM embeddings WHERE source_type='note' AND source_id=?",
+                (note_id,),
+            )
+            self.conn.execute(
+                "DELETE FROM action_items WHERE meeting_id=?", (note_id,))
+            self.conn.execute("DELETE FROM meetings WHERE id=?", (note_id,))
+            self.conn.commit()
+            return cur.rowcount > 0
 
     def keyword_search(self, query: str, limit: int = 10) -> list[tuple[str, str]]:
         """Case-insensitive substring match; returns (note_id, title) pairs."""
@@ -159,16 +189,17 @@ class NoteStore:
         when = when or datetime.now()
         meeting_id = f"meeting-{when.strftime('%Y%m%d-%H%M')}"
         participants = participants or []
-        self.conn.execute(
-            "INSERT INTO meetings(id, title, date, participants, transcript, "
-            "cleaned_transcript) VALUES(?,?,?,?,?,?) "
-            "ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
-            "transcript=excluded.transcript, "
-            "cleaned_transcript=excluded.cleaned_transcript",
-            (meeting_id, title, when.isoformat(timespec="seconds"),
-             ",".join(participants), transcript, cleaned),
-        )
-        self.conn.commit()
+        with self.lock:
+            self.conn.execute(
+                "INSERT INTO meetings(id, title, date, participants, transcript, "
+                "cleaned_transcript) VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(id) DO UPDATE SET title=excluded.title, "
+                "transcript=excluded.transcript, "
+                "cleaned_transcript=excluded.cleaned_transcript",
+                (meeting_id, title, when.isoformat(timespec="seconds"),
+                 ",".join(participants), transcript, cleaned),
+            )
+            self.conn.commit()
         note = Note(
             id=meeting_id, title=title, date=when.isoformat(timespec="seconds"),
             participants=participants, tags=["meeting"],
@@ -187,28 +218,35 @@ class NoteStore:
 
     def set_action_items(self, meeting_id: str, items: list[dict]) -> Note | None:
         """Replace a meeting's action items and render them into its note."""
-        self.conn.execute("DELETE FROM action_items WHERE meeting_id=?", (meeting_id,))
-        for item in items:
+        with self.lock:
             self.conn.execute(
-                "INSERT INTO action_items(meeting_id, assignee, task, due_date) "
-                "VALUES(?,?,?,?)",
-                (meeting_id, item.get("assignee"), item.get("task", ""),
-                 item.get("due_date")),
-            )
-        self.conn.commit()
-        note = self.get_note(meeting_id)
-        if note is None:
-            return None
-        lines = []
-        for item in items:
-            who = f"**{item['assignee']}:** " if item.get("assignee") else ""
-            due = f" by {item['due_date']}" if item.get("due_date") else ""
-            lines.append(f"- [ ] {who}{item.get('task', '')}{due}")
-        section = "**Action Items:**\n\n" + "\n".join(lines) if lines else ""
-        body = note.body.split("**Action Items:**")[0]
-        note.body = (body.strip() + "\n\n" + section).strip()
-        self.save_note(note)
-        return note
+                "DELETE FROM action_items WHERE meeting_id=?", (meeting_id,))
+            for item in items:
+                self.conn.execute(
+                    "INSERT INTO action_items(meeting_id, assignee, task, due_date) "
+                    "VALUES(?,?,?,?)",
+                    (meeting_id, item.get("assignee"), item.get("task", ""),
+                     item.get("due_date")),
+                )
+            self.conn.commit()
+            note = self.get_note(meeting_id)
+            if note is None:
+                return None
+            lines = []
+            for item in items:
+                who = f"**{item['assignee']}:** " if item.get("assignee") else ""
+                due = f" by {item['due_date']}" if item.get("due_date") else ""
+                lines.append(f"- [ ] {who}{item.get('task', '')}{due}")
+            # Split on the hidden marker, not on the visible heading, so a
+            # transcript that mentions "Action Items" can't truncate the note.
+            body = note.body.split(ACTION_ITEMS_MARKER)[0].rstrip()
+            if lines:
+                section = "**Action Items:**\n\n" + "\n".join(lines)
+                note.body = body + ACTION_ITEMS_MARKER + section
+            else:
+                note.body = body
+            self.save_note(note)
+            return note
 
     def get_action_items(self, meeting_id: str) -> list[dict]:
         rows = self.conn.execute(
@@ -232,8 +270,10 @@ class NoteStore:
                  "done": bool(r[6])} for r in rows]
 
     def set_action_item_done(self, item_id: int, done: bool = True) -> bool:
-        cur = self.conn.execute(
-            "UPDATE action_items SET done=? WHERE id=?", (1 if done else 0, item_id),
-        )
-        self.conn.commit()
-        return cur.rowcount > 0
+        with self.lock:
+            cur = self.conn.execute(
+                "UPDATE action_items SET done=? WHERE id=?",
+                (1 if done else 0, item_id),
+            )
+            self.conn.commit()
+            return cur.rowcount > 0

@@ -98,9 +98,10 @@ class Sidecar:
         if not text:
             raise ValueError("text is required")
         title = str(args.get("title", "")).strip() or None
-        note = self.app.finish_meeting(text, title=title)
+        note, warning = self.app.finish_meeting(text, title=title)
         return {"note_id": note.id, "title": note.title,
-                "tasks": self.app.store.get_action_items(note.id)}
+                "tasks": self.app.store.get_action_items(note.id),
+                "warning": warning}
 
     def _cmd_search(self, args: dict) -> dict:
         query = str(args.get("query", "")).strip()
@@ -233,4 +234,12 @@ class Sidecar:
 
 
 def main(cfg: Config | None = None) -> None:
+    # On Windows, stdio piped to a subprocess (not a real console) defaults to
+    # the ANSI codepage, not UTF-8 — silently mojibake-ing non-ASCII text on
+    # the way in and, worse, producing invalid UTF-8 on the way out that
+    # breaks the Rust side's UTF-8-validating line reader (killing the pipe
+    # with an opaque "Invalid argument" on the next write). Force UTF-8 to
+    # match the documented protocol.
+    sys.stdin.reconfigure(encoding="utf-8", newline="\n")
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     Sidecar(cfg or load_config()).run()

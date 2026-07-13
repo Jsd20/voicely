@@ -1,9 +1,9 @@
 """Application core: wires capture, STT, cleanup, injection and storage.
 
-Drivable from both the console entrypoint (__main__) and the tray UI: all
-user feedback goes through an `on_status(state, detail)` callback with states
-"idle" | "recording" | "transcribing" | "error". Status details never contain
-transcript text (logs/notifications stay metadata-only).
+Drivable from both the console entrypoint (__main__) and the Tauri UI (through
+the sidecar): all user feedback goes through an `on_status(state, detail)`
+callback with states "idle" | "recording" | "transcribing" | "error". Status
+details never contain transcript text (logs/notifications stay metadata-only).
 
 Three global hotkeys:
   - dictation (press-and-hold): transcribe -> clean -> inject at cursor
@@ -28,7 +28,7 @@ from .injection import inject_text
 from .note_store import Note, NoteStore, make_note_id
 from .rag_indexer import RagIndexer
 from .stt import Transcriber
-from .task_extractor import extract_tasks
+from .task_extractor import TaskExtractionError, extract_tasks
 
 StatusCallback = Callable[[str, str], None]
 
@@ -43,6 +43,7 @@ class VoicelyApp:
         self.store = NoteStore(cfg.db_file())
         self.indexer = RagIndexer(self.store, cfg)
         self._busy = threading.Lock()
+        self._state_lock = threading.Lock()
         self._mode: str | None = None  # "dictation" | "note" | "meeting"
         self.meeting_active = False
 
@@ -70,18 +71,23 @@ class VoicelyApp:
 
     # --- recording control ---------------------------------------------------
 
-    def _start(self, mode: str) -> None:
-        if self._busy.locked() or self._mode is not None:
-            return
-        self._mode = mode
+    def _start(self, mode: str) -> bool:
+        """Claim `mode` and start recording; False if busy (e.g. a duplicate
+        hotkey-press event racing another start on another thread)."""
+        with self._state_lock:
+            if self._busy.locked() or self._mode is not None:
+                return False
+            self._mode = mode
         self.recorder.start()
         self._status("recording", mode)
+        return True
 
     def _stop_and_transcribe(self, mode: str) -> str | None:
         """Stop the recorder and return the raw transcript (None if not ours)."""
-        if self._mode != mode:
-            return None
-        self._mode = None
+        with self._state_lock:
+            if self._mode != mode:
+                return None
+            self._mode = None
         audio = self.recorder.stop()
         seconds = audio.size / self.cfg.sample_rate
         self._status("transcribing", f"{seconds:.1f}s of audio")
@@ -144,10 +150,8 @@ class VoicelyApp:
 
     def toggle_meeting(self) -> None:
         if not self.meeting_active:
-            if self._busy.locked() or self._mode is not None:
-                return
-            self.meeting_active = True
-            self._start("meeting")
+            if self._start("meeting"):
+                self.meeting_active = True
             return
         self.meeting_active = False
         with self._busy:
@@ -158,19 +162,35 @@ class VoicelyApp:
                 self._status("idle", "no speech detected")
                 return
             try:
-                note = self.finish_meeting(raw)
-                self._status("idle", f"meeting saved: {note.id}")
+                note, warning = self.finish_meeting(raw)
+                if warning:
+                    self._status("idle", f"meeting saved: {note.id} — {warning}")
+                else:
+                    self._status("idle", f"meeting saved: {note.id}")
             except Exception as exc:
                 self._status("error", type(exc).__name__)
 
-    def finish_meeting(self, raw: str, title: str | None = None) -> Note:
-        """Save a finished meeting: cleaned transcript, action items, index."""
+    def finish_meeting(
+        self, raw: str, title: str | None = None
+    ) -> tuple[Note, str | None]:
+        """Save a finished meeting: cleaned transcript, action items, index.
+
+        Returns (note, warning). `warning` is set (and action items left
+        empty) when extraction itself failed — e.g. Ollama unreachable or a
+        timeout — as opposed to the model legitimately finding no tasks. The
+        note is always saved and indexed either way.
+        """
         cleaned, _path = clean_transcript(raw, self.cfg)
         when = datetime.now()
         title = title or f"Meeting {when.strftime('%Y-%m-%d %H:%M')}"
         note = self.store.save_meeting(title, raw, cleaned, when=when)
-        items = extract_tasks(cleaned, self.cfg)
+        warning: str | None = None
+        try:
+            items = extract_tasks(cleaned, self.cfg)
+        except TaskExtractionError as exc:
+            items = []
+            warning = str(exc)
         if items:
             note = self.store.set_action_items(note.id, items) or note
         self.indexer.index_note(note)
-        return note
+        return note, warning

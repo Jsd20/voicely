@@ -1,7 +1,8 @@
-import { Mic, NotebookPen, Radio, Square } from "lucide-react";
+import { FileText, Mic, NotebookPen, Radio, Square } from "lucide-react";
 import { useEffect, useState } from "react";
+import { clsx } from "clsx";
 import { Ring } from "../components/Ring";
-import { Badge, Button, Card, EmptyState, SectionTitle } from "../components/ui";
+import { Badge, Button, Card, EmptyState, IconTile, SectionTitle } from "../components/ui";
 import {
   call,
   type AppConfig,
@@ -11,10 +12,28 @@ import {
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
+    <kbd className="rounded-md border border-line bg-surface-2 px-2 py-1 font-mono text-[11px] font-medium text-primary-strong">
       {children}
     </kbd>
   );
+}
+
+function HotkeyStat({ label, hotkey }: { label: string; hotkey: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <span className="text-[11px] font-medium uppercase tracking-widest text-ink-muted">
+        {label}
+      </span>
+      <Kbd>{hotkey}</Kbd>
+    </div>
+  );
+}
+
+/** Icon + tint for a note's primary tag, so captures read as a type at a glance. */
+function noteIcon(tags: string[]): { icon: typeof Mic; tone: "primary" | "accent" | "neutral" } {
+  if (tags.includes("meeting")) return { icon: FileText, tone: "accent" };
+  if (tags.includes("note")) return { icon: NotebookPen, tone: "neutral" };
+  return { icon: Mic, tone: "primary" };
 }
 
 function prettyHotkey(hotkey: string | undefined): string {
@@ -77,8 +96,14 @@ export default function Dictation({
         </p>
       </header>
 
-      <Card className="flex flex-col items-center gap-4 py-8">
-        <div className="relative flex size-20 items-center justify-center" aria-hidden>
+      <Card elevated className="flex flex-col items-center gap-8 py-10">
+        <div
+          className={clsx(
+            "relative flex size-28 items-center justify-center rounded-full transition-shadow duration-300",
+            recording ? "mic-dial-live" : "mic-dial",
+          )}
+          aria-hidden
+        >
           <div className="absolute inset-0">
             <Ring
               phase={
@@ -89,32 +114,36 @@ export default function Dictation({
                     : "idle"
               }
               level={level}
-              size={80}
+              size={112}
               strokeWidth={3}
             />
           </div>
-          <Mic className={recording ? "size-7 text-rec" : "size-7 text-ink-muted"} />
+          <Mic className={clsx("size-9", recording ? "text-rec" : "text-ink-muted")} />
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-ink-muted">
-          <span>
-            Dictate <Kbd>{prettyHotkey(config?.hotkey)}</Kbd>
-          </span>
-          <span>
-            Voice note <Kbd>{prettyHotkey(config?.note_hotkey)}</Kbd>
-          </span>
-          <span>
-            Meeting <Kbd>{prettyHotkey(config?.meeting_hotkey)}</Kbd>
-          </span>
+
+        <div className="grid w-full max-w-md grid-cols-3 gap-4">
+          <HotkeyStat label="Dictate" hotkey={prettyHotkey(config?.hotkey)} />
+          <HotkeyStat label="Voice note" hotkey={prettyHotkey(config?.note_hotkey)} />
+          <HotkeyStat label="Meeting" hotkey={prettyHotkey(config?.meeting_hotkey)} />
         </div>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="primary" disabled={!ready} {...hold("dictate_start", "dictate_stop")}>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button
+            variant="primary"
+            pill
+            className="h-11 px-6"
+            disabled={!ready}
+            {...hold("dictate_start", "dictate_stop")}
+          >
             <Mic className="size-4" aria-hidden /> Hold to dictate
           </Button>
-          <Button disabled={!ready} {...hold("note_start", "note_stop")}>
+          <Button pill className="h-11 px-6" disabled={!ready} {...hold("note_start", "note_stop")}>
             <NotebookPen className="size-4" aria-hidden /> Hold for voice note
           </Button>
           <Button
             variant={meetingOn ? "danger" : "secondary"}
+            pill
+            className="h-11 px-6"
             disabled={!ready}
             onClick={toggleMeeting}
           >
@@ -140,28 +169,36 @@ export default function Dictation({
           />
         ) : (
           <ul className="flex flex-col gap-2">
-            {notes.map((n) => (
-              <li key={n.id}>
-                <Card className="p-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="truncate text-sm font-medium">{n.title}</p>
-                    <time className="shrink-0 font-mono text-[11px] text-ink-muted">
-                      {n.date.replace("T", " ").slice(0, 16)}
-                    </time>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{n.preview}</p>
-                  {n.tags.length > 0 && (
-                    <div className="mt-2 flex gap-1.5">
-                      {n.tags.map((t) => (
-                        <Badge key={t} tone={t === "meeting" ? "accent" : "neutral"}>
-                          {t}
-                        </Badge>
-                      ))}
+            {notes.map((n) => {
+              const { icon, tone } = noteIcon(n.tags);
+              const [date, time] = n.date.replace("T", " ").slice(0, 16).split(" ");
+              return (
+                <li key={n.id}>
+                  <Card className="group flex items-start gap-3 p-3 transition-colors duration-150 hover:border-primary/40">
+                    <IconTile icon={icon} tone={tone} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="truncate text-sm font-medium">{n.title}</p>
+                        <div className="shrink-0 text-right">
+                          <time className="block font-mono text-[11px] text-ink-muted">{date}</time>
+                          <span className="block font-mono text-[11px] text-primary-strong/70">{time}</span>
+                        </div>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs text-ink-muted">{n.preview}</p>
+                      {n.tags.length > 0 && (
+                        <div className="mt-2 flex gap-1.5">
+                          {n.tags.map((t) => (
+                            <Badge key={t} tone={t === "meeting" ? "accent" : "neutral"}>
+                              {t}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </Card>
-              </li>
-            ))}
+                  </Card>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

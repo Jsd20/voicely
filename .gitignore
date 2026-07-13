@@ -5,11 +5,22 @@
 build/
 dist/
 *.spec.bak
-vault/
 *.db
 .voicely/
+
+# Live, user-edited config — the app writes to this at runtime (Settings view).
+# Ship config.example.json as the template instead.
+config.json
 
 node_modules/
 ui/dist/
 ui/src-tauri/target/
 ui/src-tauri/gen/
+
+# Claude Code tooling (agent config/skills) — not part of the project itself.
+.claude/
+
+# Internal working docs from development — not for the public repo.
+AUDIT.md
+TEST_REPORT.md
+master_test_prompt.md

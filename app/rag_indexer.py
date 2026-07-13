@@ -61,19 +61,22 @@ class RagIndexer:
         chunks = chunk_note(note)
         vectors, model = embed_texts(chunks, self.cfg)
         digest = content_hash(note.body)
-        conn = self.store.conn
-        conn.execute(
-            "DELETE FROM embeddings WHERE source_type='note' AND source_id=?",
-            (note.id,),
-        )
-        for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+        # Serialize the delete+insert against other writers sharing this
+        # connection (see NoteStore.lock).
+        with self.store.lock:
+            conn = self.store.conn
             conn.execute(
-                "INSERT INTO embeddings(source_type, source_id, chunk_index, "
-                "chunk_text, model, content_hash, vector) VALUES(?,?,?,?,?,?,?)",
-                ("note", note.id, i, chunk, model, digest,
-                 vec.astype(np.float32).tobytes()),
+                "DELETE FROM embeddings WHERE source_type='note' AND source_id=?",
+                (note.id,),
             )
-        conn.commit()
+            for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+                conn.execute(
+                    "INSERT INTO embeddings(source_type, source_id, chunk_index, "
+                    "chunk_text, model, content_hash, vector) VALUES(?,?,?,?,?,?,?)",
+                    ("note", note.id, i, chunk, model, digest,
+                     vec.astype(np.float32).tobytes()),
+                )
+            conn.commit()
         return len(chunks)
 
     def index_all(self) -> int:

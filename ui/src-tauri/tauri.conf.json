@@ -12,11 +12,13 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Voicely",
         "width": 1100,
         "height": 720,
         "minWidth": 820,
-        "minHeight": 560
+        "minHeight": 560,
+        "decorations": false
       },
       {
         "label": "hud",
